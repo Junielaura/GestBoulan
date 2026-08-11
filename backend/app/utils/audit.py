@@ -5,14 +5,14 @@ from app.extensions import db
 from app.models.audit import AuditLog
 
 
-def audit(action, module, entity, entity_id=None, old_values=None, new_values=None):
-    user_id = None
-    try:
-        identity = get_jwt_identity()
-        if identity:
-            user_id = int(identity)
-    except Exception:
-        pass
+def audit(action, module, entity, entity_id=None, old_values=None, new_values=None, user_id=None):
+    if user_id is None:
+        try:
+            identity = get_jwt_identity()
+            if identity:
+                user_id = int(identity)
+        except RuntimeError:
+            pass
     log = AuditLog(
         user_id=user_id,
         action=action,
@@ -25,4 +25,5 @@ def audit(action, module, entity, entity_id=None, old_values=None, new_values=No
         user_agent=request.user_agent.string[:512] if request and request.user_agent else None,
     )
     db.session.add(log)
+    db.session.commit()
     return log

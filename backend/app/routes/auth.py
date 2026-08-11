@@ -17,7 +17,7 @@ def login():
     data = LoginSchema().load(request.get_json(silent=True) or {})
     user = AuthService.authenticate(data["identifier"], data["password"])
     tokens = AuthService.issue_tokens(user)
-    audit("login", "auth", "User", user.id, new_values={"username": user.username})
+    audit("login", "auth", "User", user.id, new_values={"username": user.username}, user_id=user.id)
     return jsonify(tokens), 200
 
 
