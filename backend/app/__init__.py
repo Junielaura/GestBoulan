@@ -21,4 +21,7 @@ def create_app(config_name=None):
 
     register_error_handlers(app)
     register_blueprints(app)
+
+    from app import models  # noqa: F401  enregistre les modèles sur db.metadata
+
     return app
