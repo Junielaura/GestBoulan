@@ -1,0 +1,77 @@
+from datetime import datetime, timedelta, timezone
+
+from flask_jwt_extended import create_access_token, create_refresh_token
+
+from app.errors.exceptions import BadRequestError, UnauthorizedError
+from app.extensions import db
+from app.models.security import RefreshToken, User
+
+
+class AuthService:
+    @staticmethod
+    def authenticate(identifier, password):
+        user = User.query.filter(
+            (User.username == identifier) | (User.email == identifier)
+        ).first()
+        if not user or not user.check_password(password):
+            raise UnauthorizedError("Identifiants invalides.", code="INVALID_CREDENTIALS")
+        if not user.is_active:
+            raise UnauthorizedError("Compte désactivé. Contactez l'administrateur.", code="ACCOUNT_DISABLED")
+        user.last_login_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return user
+
+    @staticmethod
+    def issue_tokens(user):
+        # Le jti du refresh token est généré par nos soins et enregistré en base
+        # pour permettre la révocation et la rotation.
+        refresh_jti = RefreshToken.generate_jti()
+        access = create_access_token(
+            identity=str(user.id),
+            additional_claims={"username": user.username, "role_codes": user.role_codes},
+        )
+        refresh = create_refresh_token(
+            identity=str(user.id), additional_claims={"jti": refresh_jti}
+        )
+        token = RefreshToken(
+            jti=refresh_jti,
+            user_id=user.id,
+            expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+        )
+        db.session.add(token)
+        db.session.commit()
+        return {
+            "access_token": access,
+            "refresh_token": refresh,
+            "token_type": "bearer",
+            "expires_in": 900,
+            "user": user.to_dict(),
+        }
+
+    @staticmethod
+    def refresh_access_token(refresh_jti):
+        token = RefreshToken.query.filter_by(jti=refresh_jti).first()
+        if not token or token.revoked or token.expires_at < datetime.now(timezone.utc):
+            raise UnauthorizedError("Session expirée ou invalide.", code="INVALID_REFRESH_TOKEN")
+        user = db.session.get(User, token.user_id)
+        if not user or not user.is_active:
+            raise UnauthorizedError("Compte indisponible.", code="ACCOUNT_DISABLED")
+        access = create_access_token(
+            identity=str(user.id),
+            additional_claims={"username": user.username, "role_codes": user.role_codes},
+        )
+        return {"access_token": access, "token_type": "bearer", "expires_in": 900}
+
+    @staticmethod
+    def revoke_refresh_token(refresh_jti):
+        token = RefreshToken.query.filter_by(jti=refresh_jti).first()
+        if token:
+            token.revoked = True
+            db.session.commit()
+
+    @staticmethod
+    def change_password(user, current_password, new_password):
+        if not user.check_password(current_password):
+            raise BadRequestError("Mot de passe actuel incorrect.", code="INVALID_CURRENT_PASSWORD")
+        user.set_password(new_password)
+        db.session.commit()
