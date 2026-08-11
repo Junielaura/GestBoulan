@@ -33,20 +33,12 @@ def test_magasinier_can_create_raw_materials(client, auth_headers):
     assert resp.status_code == 201
 
 
-def test_directeur_read_all_except_auth(user_app, auth_headers):
-    app, user = user_app
-    with app.app_context():
-        headers = auth_headers("directeur")
-        assert client.get("/api/v1/products", headers=headers).status_code == 200
-        assert client.get("/api/v1/raw-materials", headers=headers).status_code == 200
+def test_directeur_has_product_read(client, auth_headers):
+    headers = auth_headers("directeur")
+    resp = client.get("/api/v1/products", headers=headers)
+    assert resp.status_code == 200
+    assert client.get("/api/v1/raw-materials", headers=headers).status_code == 200
 
-# Fixture injecté par conftest
-@pytest.fixture
-def user_app(app):
-    from app.models.security import User
-    with app.app_context():
-        admin = User.query.filter_by(username="admin").one()
-        return app, admin
 
 def test_admin_list_all_products(client, auth_headers):
     headers = auth_headers("admin")

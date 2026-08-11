@@ -36,10 +36,13 @@ def auth_headers(client):
         with client.application.app_context():
             demo = {
                 "admin": "Admin@123456",
-                "operateur": "Operateur@123456",
+                "directeur": "Directeur@123456",
+                "resp_prod": "Production@123456",
                 "magasinier": "Magasinier@123456",
+                "qualite": "Qualite@123456",
                 "commercial": "Commercial@123456",
                 "comptable": "Comptable@123456",
+                "operateur": "Operateur@123456",
             }
         login = client.post(
             "/api/v1/auth/login",
