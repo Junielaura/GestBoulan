@@ -102,7 +102,8 @@ def reactivate_reference(model, ref_id):
 def _get_or_404(model, ref_id):
     obj = db.session.get(model, ref_id)
     if not obj:
-        raise NotFoundError(f"{model.__name__} introuvable.", code=f"{model.__name__.upper()}_NOT_FOUND")
+        code = model.__name__.replace("_", " ").upper().replace(" ", "_") + "_NOT_FOUND"
+        raise NotFoundError(f"{model.__name__} introuvable.", code=code)
     return obj
 
 
