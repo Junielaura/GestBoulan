@@ -3,6 +3,18 @@ from werkzeug.exceptions import HTTPException
 
 from app.errors.exceptions import AppError
 
+FRENCH_HTTP_MESSAGES = {
+    400: "Requête invalide.",
+    401: "Non authentifié.",
+    403: "Accès refusé.",
+    404: "Ressource introuvable.",
+    405: "Méthode non autorisée.",
+    409: "Conflit.",
+    422: "Données invalides.",
+    429: "Trop de requêtes. Réessayez plus tard.",
+    500: "Erreur interne du serveur.",
+}
+
 
 def register_error_handlers(app):
     @app.errorhandler(AppError)
@@ -22,7 +34,7 @@ def register_error_handlers(app):
                     "success": False,
                     "error": {
                         "code": e.name.upper().replace(" ", "_"),
-                        "message": e.description,
+                        "message": FRENCH_HTTP_MESSAGES.get(e.code, "Une erreur est survenue."),
                         "details": {},
                     },
                 }
