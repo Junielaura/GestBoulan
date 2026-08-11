@@ -118,7 +118,7 @@ Groupes, tous sous `require_permission(M.read)` en lecture et `M.create/update/d
 
 Conventions : pagination `page`/`limit` (+ validation 422 hors bornes), recherche `q`, filtre `is_active`, tri `sort` (ex. `label`), réponse paginée `{items, page, limit, total}`. Lecture inclut les champs liés sérialisés (catégorie, unité). Erreurs homogènes `{success:false, error:{code,message,details}}`.
 
-`DELETE` d'une référence retourne `200` (ou `204`) avec l'objet `is_active=false` ; toute référence désactivée reste listable avec `?is_active=false`.
+`DELETE` d'une référence retourne `200` avec le corps `{success:true, data:{...objet is_active=false}}` ; toute référence désactivée reste listable avec `?is_active=false`.
 
 ## 7. Seed de démonstration (idempotent)
 
