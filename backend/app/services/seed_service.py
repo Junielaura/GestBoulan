@@ -1,6 +1,49 @@
 from app.extensions import db
+from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.models.security import Permission, Role, RoleCode, User
 from app.permissions.permissions import PERMISSION_DEFINITIONS, ROLE_DEFAULT_PERMISSIONS
+
+DEMO_REFERENCE_DATA = {
+    "units": [
+        ("KG", "Kilogramme"), ("L", "Litre"), ("PIECE", "Pièce"), ("BOITE", "Boîte"),
+    ],
+    "product_categories": [
+        ("PAINS", "Pains", "Produits de boulangerie"),
+        ("VIENNOISERIES", "Viennoiseries", "Viennoiseries et feuilletées"),
+        ("GATEAUX", "Gâteaux", "Gâteaux et pâtisseries"),
+        ("BISCUITS", "Biscuits", "Biscuits et sablés"),
+        ("FRIANDISES", "Friandises", "Friandises diverses"),
+    ],
+    "raw_material_categories": [
+        ("FARINE", "Farines", "Farines et céréales"),
+        ("SUCRES", "Sucres & Édulcorants", "Sucres et édulcorants"),
+        ("LEVURES", "Levures", "Levures et agents de levée"),
+        ("LAITAGES", "Œufs & Laitages", "Œufs, lait et laitages"),
+        ("GRAISSES", "Matières grasses", "Beurre, margarine, huiles"),
+        ("CHOCOCACAO", "Cacao & Chocolat", "Cacao et chocolats"),
+    ],
+    "products": [
+        ("P-PAIN-001", "Pain classique", "PAINS", "PIECE", 1500),
+        ("P-PAIN-002", "Baguette", "PAINS", "PIECE", 1200),
+        ("P-PAIN-003", "Pain complet", "PAINS", "PIECE", 1800),
+        ("P-VIEN-001", "Croissant", "VIENNOISERIES", "PIECE", 2500),
+        ("P-GAT-001", "Gâteau chocolat", "GATEAUX", "PIECE", 10000),
+        ("P-BIS-001", "Madeleine", "BISCUITS", "PIECE", 3000),
+        ("P-BIS-002", "Biscuit sablé", "BISCUITS", "BOITE", 4500),
+    ],
+    "raw_materials": [
+        ("M-FAR-001", "Farine de blé", "FARINE", "KG", 900),
+        ("M-SUC-001", "Sucre", "SUCRES", "KG", 800),
+        ("M-SUC-002", "Sucre glace", "SUCRES", "KG", 950),
+        ("M-SEL-001", "Sel", "SUCRES", "KG", 600),
+        ("M-LEV-001", "Levure boulangère", "LEVURES", "KG", 2000),
+        ("M-OEU-001", "Œufs", "LAITAGES", "KG", 1800),
+        ("M-BEU-001", "Beurre", "GRAISSES", "KG", 4500),
+        ("M-LAI-001", "Lait", "LAITAGES", "L", 1200),
+        ("M-CHO-001", "Chocolat noir", "CHOCOCACAO", "KG", 8000),
+        ("M-CAC-001", "Cacao en poudre", "CHOCOCACAO", "KG", 6000),
+    ],
+}
 
 DEMO_USERS = [
     {"username": "admin", "email": "admin@gestboulan.local", "password": "Admin@123456",
@@ -50,7 +93,53 @@ def ensure_base_data():
         roles = [Role.query.filter_by(code=r.value).one() for r in demo["roles"]]
         user.roles = roles
 
+    _seed_reference_data()
+
     db.session.commit()
+
+
+def _seed_reference_data():
+    units = {code: Unit(code=code, label=label) for code, label in DEMO_REFERENCE_DATA["units"]}
+    for unit in units.values():
+        if not Unit.query.filter_by(code=unit.code).first():
+            db.session.add(unit)
+    db.session.flush()
+
+    pc_map = {}
+    for code, label, desc in DEMO_REFERENCE_DATA["product_categories"]:
+        if not ProductCategory.query.filter_by(code=code).first():
+            cat = ProductCategory(code=code, label=label, description=desc)
+            db.session.add(cat)
+            db.session.flush()
+        else:
+            cat = ProductCategory.query.filter_by(code=code).first()
+        pc_map[code] = cat
+
+    rmc_map = {}
+    for code, label, desc in DEMO_REFERENCE_DATA["raw_material_categories"]:
+        if not RawMaterialCategory.query.filter_by(code=code).first():
+            cat = RawMaterialCategory(code=code, label=label, description=desc)
+            db.session.add(cat)
+            db.session.flush()
+        else:
+            cat = RawMaterialCategory.query.filter_by(code=code).first()
+        rmc_map[code] = cat
+
+    for ref, label, cat_code, unit_code, price in DEMO_REFERENCE_DATA["products"]:
+        if not Product.query.filter_by(reference=ref).first():
+            db.session.add(Product(
+                reference=ref, label=label,
+                category_id=pc_map[cat_code].id, unit_id=units[unit_code].id,
+                sale_price=price,
+            ))
+
+    for ref, label, cat_code, unit_code, price in DEMO_REFERENCE_DATA["raw_materials"]:
+        if not RawMaterial.query.filter_by(reference=ref).first():
+            db.session.add(RawMaterial(
+                reference=ref, label=label,
+                category_id=rmc_map[cat_code].id, unit_id=units[unit_code].id,
+                purchase_price=price,
+            ))
 
 
 def _role_name(role_code):

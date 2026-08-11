@@ -1,7 +1,16 @@
+import pytest
+
 from app.extensions import db
+from app.models.reference import Product, ProductCategory, RawMaterial, Unit, RawMaterialCategory
 from app.models.security import Permission, Role, User
 from app.permissions.permissions import PERMISSION_DEFINITIONS, ROLE_DEFAULT_PERMISSIONS
-from app.services.seed_service import ensure_base_data
+from app.services.seed_service import ensure_base_data, _seed_reference_data
+
+
+@pytest.fixture(autouse=True)
+def seeded(app):
+    with app.app_context():
+        ensure_base_data()
 
 
 def test_ensure_base_data_creates_permissions_roles_and_admin(app):
@@ -22,3 +31,30 @@ def test_ensure_base_data_is_idempotent(app):
         assert Permission.query.count() == len(PERMISSION_DEFINITIONS)
         assert Role.query.count() == len(ROLE_DEFAULT_PERMISSIONS)
         assert User.query.filter_by(username="admin").count() == 1
+
+
+def test_seed_creates_reference_data(app):
+    with app.app_context():
+        ensure_base_data()
+        for code in ("KG", "L", "PIECE", "BOITE"):
+            assert Unit.query.filter_by(code=code).count() == 1
+        assert ProductCategory.query.filter_by(code="PAINS").count() == 1
+        assert RawMaterial.query.filter_by(reference="M-FAR-001").count() == 1
+        assert Product.query.filter_by(reference="P-PAIN-001").count() == 1
+
+
+def test_seed_reference_data_idempotent(app):
+    with app.app_context():
+        ensure_base_data()
+        before = Product.query.count()
+        ensure_base_data()
+        assert Product.query.count() == before
+
+
+def test_seed_returns_products(app):
+    with app.app_context():
+        ensure_base_data()
+        for ref in ("P-PAIN-001", "P-VIEN-001", "P-GAT-001"):
+            assert Product.query.filter_by(reference=ref).count() == 1
+        for ref in ("M-FAR-001", "M-CHO-001", "M-CAC-001"):
+            assert RawMaterial.query.filter_by(reference=ref).count() == 1

@@ -63,6 +63,21 @@ PERMISSION_DEFINITIONS = {
     "sales.validate": "Valider une commande client",
     "delivery.read": "Voir les livraisons",
     "delivery.create": "Créer une livraison",
+    # Unités
+    "unit.read": "Voir les unités",
+    "unit.create": "Créer une unité",
+    "unit.update": "Modifier une unité",
+    "unit.delete": "Archiver une unité",
+    # Catégories de produits
+    "product_category.read": "Voir les catégories de produits",
+    "product_category.create": "Créer une catégorie de produits",
+    "product_category.update": "Modifier une catégorie de produits",
+    "product_category.delete": "Archiver une catégorie de produits",
+    # Catégories de matières premières
+    "raw_material_category.read": "Voir les catégories de matières premières",
+    "raw_material_category.create": "Créer une catégorie de matières premières",
+    "raw_material_category.update": "Modifier une catégorie de matières premières",
+    "raw_material_category.delete": "Archiver une catégorie de matières premières",
     # Facturation & paiements
     "invoice.read": "Voir les factures",
     "invoice.create": "Créer une facture",
@@ -88,6 +103,9 @@ READ_ALL = {
     "production.read", "quality.read", "sales.read", "delivery.read", "invoice.read",
     "payment.read", "expense.read", "accounting.read", "report.read", "dashboard.read",
     "notification.read", "audit.read",
+    "unit.read", "unit.create", "unit.update", "unit.delete",
+    "product_category.read", "product_category.create", "product_category.update", "product_category.delete",
+    "raw_material_category.read", "raw_material_category.create", "raw_material_category.update", "raw_material_category.delete",
 }
 
 ROLE_DEFAULT_PERMISSIONS = {
@@ -97,16 +115,23 @@ ROLE_DEFAULT_PERMISSIONS = {
         "accounting.close_period",
     },
     "RESPONSABLE_PRODUCTION": {
-        "product.read", "raw_material.read", "recipe.read", "recipe.create",
-        "recipe.update", "recipe.version", "stock.read", "purchase.read", "receipt.read",
-        "production.read", "production.create", "production.update",
+        "product.read", "raw_material.read", "product.create", "product.update",
+        "product_category.read", "product_category.create", "product_category.update",
+        "product_category.delete",
+        "recipe.read", "recipe.create", "recipe.update", "recipe.version",
+        "stock.read", "purchase.read", "receipt.read", "production.read",
+        "production.create", "production.update",
         "production.start", "production.complete", "production.cancel",
         "quality.read", "quality.create", "quality.update",
         "report.read", "dashboard.read", "notification.read",
     },
     "MAGASINIER": {
         "product.read", "raw_material.read", "raw_material.create",
-        "raw_material.update", "supplier.read", "supplier.create", "supplier.update",
+        "raw_material.update", "raw_material.delete",
+        "raw_material_category.read", "raw_material_category.create",
+        "raw_material_category.update", "raw_material_category.delete",
+        "unit.read", "unit.create", "unit.update", "unit.delete",
+        "supplier.read", "supplier.create", "supplier.update",
         "stock.read", "stock.adjust", "stock.movement", "stock.inventory",
         "purchase.read", "receipt.read", "receipt.create",
         "production.read", "dashboard.read", "notification.read",
