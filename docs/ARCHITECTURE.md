@@ -38,3 +38,37 @@ Erreurs : `AppError` centralisées → JSON homogène `{success, error:{code, me
 - Rate limiting sur login et API
 - Secrets via variables d'environnement, `.env.example` versionné
 - Transactions SQL pour opérations critiques
+
+## Référentiels (jalon 2)
+
+### Modèles
+- `Unit` (code, label) — unités de mesure (kg, L, pièce, boîte)
+- `ProductCategory` / `RawMaterialCategory` (code, label, description)
+- `Product` (`is_finished=True`) — produits finis (référence unique, prix de vente, stock_min/alert)
+- `RawMaterial` (`is_finished=False`) — matières premières (référence unique, prix d'achat)
+
+Tous les modèles utilisent une suppression logique (`is_active`, `deactivated_at`) et sont audités.
+
+### Schémas (marshmallow)
+Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CONFLIT).
+
+### Service générique
+`reference_service.py` : CRUD générique paramétrable par modèle, avec :
+- Vérification unicité (`UNIQUE_HANDLERS`)
+- Validation FK (`_validate_fks`)
+- Protection catégorie en usage (`_guard_category_in_use` → 409 CATEGORY_IN_USE)
+- Suppression logique via `soft_delete()` / `reactivate()`
+- Audit sur chaque opération
+
+### Permissions
+- `unit.*`, `product_category.*`, `raw_material_category.*` — toutes permissions CRUD
+- RBAC : admin (tout), responsable_production (produit, catégorie), magasinier (matières, unités), opérateur (lecture seule), etc.
+
+### API
+- `/api/v1/products`, `/raw-materials`, `/product-categories`, `/raw-material-categories`, `/units`
+- GET (liste avec pagination, filtre `is_active`, recherche `search`)
+- POST (création) → 201
+- GET `/{id}` (détail)
+- PUT `/{id}` (mise à jour) → 200
+- DELETE `/{id}` (soft-delete) → 200
+- POST `/{id}/reactivate` (réactivation) → 200
