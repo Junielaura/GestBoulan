@@ -13,6 +13,14 @@ UNIQUE_HANDLERS = {
     "RawMaterial": ("reference", "DUPLICATE_RAW_MATERIAL"),
 }
 
+MODEL_CODE_MAP = {
+    "Unit": "UNIT",
+    "ProductCategory": "PRODUCT_CATEGORY",
+    "RawMaterialCategory": "RAW_MATERIAL_CATEGORY",
+    "Product": "PRODUCT",
+    "RawMaterial": "RAW_MATERIAL",
+}
+
 RESOURCE_BY_MODEL = {
     "Product": ("Product", "products"),
     "RawMaterial": ("RawMaterial", "raw-materials"),
@@ -102,7 +110,7 @@ def reactivate_reference(model, ref_id):
 def _get_or_404(model, ref_id):
     obj = db.session.get(model, ref_id)
     if not obj:
-        code = model.__name__.replace("_", " ").upper().replace(" ", "_") + "_NOT_FOUND"
+        code = MODEL_CODE_MAP.get(model.__name__, model.__name__.upper()) + "_NOT_FOUND"
         raise NotFoundError(f"{model.__name__} introuvable.", code=code)
     return obj
 
