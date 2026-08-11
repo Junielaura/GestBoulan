@@ -21,11 +21,11 @@ class UserCreateSchema(Schema):
     username = fields.String(required=True, validate=validate.Length(min=3, max=80))
     email = fields.Email(required=True)
     password = fields.String(required=True, validate=validate.Length(min=8, max=128))
-    full_name = fields.String(required=False, allow_none=True, default="")
-    role_codes = fields.List(fields.String(), required=False, default=[])
+    full_name = fields.String(required=False, allow_none=True, load_default="")
+    role_codes = fields.List(fields.String(), required=False, load_default=[])
 
 
 class UserUpdateSchema(Schema):
     email = fields.Email(required=False)
     full_name = fields.String(required=False, allow_none=True)
-    role_codes = fields.List(fields.String(), required=False)
+    role_codes = fields.List(fields.String(), required=False, load_default=[])

@@ -35,8 +35,8 @@ class TestingConfig(BaseConfig):
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "TEST_DATABASE_URL", "postgresql://gestboulan:gestboulan@localhost:5432/gestboulan_test"
     )
-    SECRET_KEY = "test-secret"
-    JWT_SECRET_KEY = "test-secret"
+    SECRET_KEY = "test-secret-test-secret-test-secret-test"
+    JWT_SECRET_KEY = "test-secret-test-secret-test-secret-test"
     RATELIMIT_ENABLED = False
 
 

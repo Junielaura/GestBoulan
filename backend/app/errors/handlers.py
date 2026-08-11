@@ -1,4 +1,5 @@
 from flask import jsonify
+from marshmallow import ValidationError as MarshmallowValidationError
 from werkzeug.exceptions import HTTPException
 
 from app.errors.exceptions import AppError
@@ -24,6 +25,22 @@ def register_error_handlers(app):
                 {"success": False, "error": {"code": e.code, "message": e.message, "details": e.details}}
             ),
             e.status_code,
+        )
+
+    @app.errorhandler(MarshmallowValidationError)
+    def handle_marshmallow_validation(e):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Données invalides.",
+                        "details": e.messages,
+                    },
+                }
+            ),
+            422,
         )
 
     @app.errorhandler(HTTPException)

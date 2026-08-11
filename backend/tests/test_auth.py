@@ -20,6 +20,16 @@ def test_login_success(client):
     assert body["user"]["username"] == "admin"
 
 
+def test_login_writes_audit_log(client, app):
+    from app.models.audit import AuditLog
+
+    client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"})
+    with app.app_context():
+        entry = AuditLog.query.filter_by(action="login", module="auth").first()
+        assert entry is not None
+        assert entry.user_id is not None
+
+
 def test_login_wrong_password(client):
     resp = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "wrong"})
     assert resp.status_code == 401
@@ -85,6 +95,16 @@ def test_change_password(client, auth_headers, app):
         user = User.query.filter_by(username="admin").one()
         user.set_password("Admin@123456")
         db.session.commit()
+
+
+def test_change_password_invalid_returns_422(client, auth_headers):
+    resp = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "Admin@123456", "new_password": "short"},
+        headers=auth_headers("admin"),
+    )
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_auth_required(client):
