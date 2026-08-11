@@ -30,12 +30,12 @@ Fournir l'API CRUD des référentiels de base du système, entièrement sécuris
 
 ## 3. Modèle de données
 
-Conventions transverses (héritées du jalon 1) : `id` UUID, `created_at`/`updated_at`, suppression logique via `is_active` + `deactivated_at`, montants `NUMERIC` en minor unit. Toute table porte un colonne `is_active BOOLEAN NOT NULL DEFAULT true`.
+Conventions transverses (cohérentes avec les modèles du jalon 1) : `id` **Integer autoincrement PK**, `created_at`/`updated_at` (via `TimestampMixin`), suppression logique via `is_active` + `deactivated_at`, montants `NUMERIC` en minor unit. Toute table porte `is_active BOOLEAN NOT NULL DEFAULT true`.
 
 ### 3.1 `Unit`
 | colonne | type | contrainte |
 |---|---|---|
-| id | uuid | PK |
+| id | integer | PK, autoincrement |
 | code | varchar(20) | UNIQUE, non null |
 | label | varchar(80) | non null |
 | is_active | boolean | default true |
@@ -44,7 +44,7 @@ Conventions transverses (héritées du jalon 1) : `id` UUID, `created_at`/`updat
 ### 3.2 `ProductCategory`
 | colonne | type | contrainte |
 |---|---|---|
-| id | uuid | PK |
+| id | integer | PK, autoincrement |
 | code | varchar(30) | UNIQUE, non null |
 | label | varchar(120) | non null |
 | description | text | nullable |
@@ -54,7 +54,7 @@ Conventions transverses (héritées du jalon 1) : `id` UUID, `created_at`/`updat
 ### 3.3 `Product`
 | colonne | type | contrainte |
 |---|---|---|
-| id | uuid | PK |
+| id | integer | PK, autoincrement |
 | reference | varchar(40) | UNIQUE, non null |
 | label | varchar(160) | non null |
 | category_id | uuid | FK → product_categories, nullable |
