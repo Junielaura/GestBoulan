@@ -8,11 +8,24 @@ from app.utils.audit import audit
 bp = Blueprint("users", __name__, url_prefix="/users")
 
 
+def _parse_int(name, default, minimum, maximum):
+    raw = request.args.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValidationError(f"Paramètre {name} invalide.", code="INVALID_QUERY_PARAM")
+    if value < minimum or value > maximum:
+        raise ValidationError(f"Paramètre {name} hors bornes.", code="INVALID_QUERY_PARAM")
+    return value
+
+
 @bp.get("")
 @require_permission("user.read")
 def list_users():
-    page = max(int(request.args.get("page", 1)), 1)
-    limit = min(max(int(request.args.get("limit", 20)), 1), 100)
+    page = _parse_int("page", 1, 1, 1_000_000)
+    limit = _parse_int("limit", 20, 1, 100)
     search = request.args.get("search")
     return jsonify(UserService.list_users(page, limit, search)), 200
 

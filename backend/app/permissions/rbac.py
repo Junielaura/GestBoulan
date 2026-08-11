@@ -11,7 +11,11 @@ def get_current_user():
     identity = get_jwt_identity()
     if not identity:
         raise UnauthorizedError("Authentification requise.", code="UNAUTHENTICATED")
-    user = db.session.get(User, int(identity))
+    try:
+        user_id = int(identity)
+    except (TypeError, ValueError):
+        raise UnauthorizedError("Identité invalide.", code="INVALID_IDENTITY")
+    user = db.session.get(User, user_id)
     if not user or not user.is_active:
         raise UnauthorizedError("Compte inactif ou introuvable.", code="ACCOUNT_DISABLED")
     return user

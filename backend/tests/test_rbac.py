@@ -59,6 +59,38 @@ def test_duplicate_username_conflict(client, auth_headers):
         headers=auth_headers("admin"),
     )
     assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "DUPLICATE_USER"
+
+
+def test_duplicate_email_conflict(client, auth_headers):
+    resp = client.post(
+        "/api/v1/users",
+        json={"username": "nouveau", "email": "admin@gestboulan.local", "password": "MotDePasse!1"},
+        headers=auth_headers("admin"),
+    )
+    assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "DUPLICATE_EMAIL"
+
+
+def test_invalid_page_param_returns_422(client, auth_headers):
+    resp = client.get("/api/v1/users?page=abc", headers=auth_headers("admin"))
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "INVALID_QUERY_PARAM"
+
+
+def test_unknown_role_code_returns_422(client, auth_headers):
+    resp = client.post(
+        "/api/v1/users",
+        json={
+            "username": "roleinconnu",
+            "email": "roleinconnu@gestboulan.local",
+            "password": "MotDePasse!1",
+            "role_codes": ["ROLE_QUI_NEXISTE_PAS"],
+        },
+        headers=auth_headers("admin"),
+    )
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "UNKNOWN_ROLE"
 
 
 def test_idor_other_user_denied(client, auth_headers):

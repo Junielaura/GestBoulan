@@ -1,6 +1,4 @@
-from sqlalchemy import func
-
-from app.errors.exceptions import ConflictError, NotFoundError
+from app.errors.exceptions import ConflictError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.security import Role, User
 from app.schemas.auth import UserCreateSchema, UserUpdateSchema
@@ -29,10 +27,10 @@ class UserService:
     def create_user(data):
         schema = UserCreateSchema()
         validated = schema.load(data)
-        if User.query.filter(
-            (User.username == validated["username"]) | (User.email == validated["email"])
-        ).first():
-            raise ConflictError("Nom d'utilisateur ou email déjà utilisé.", code="DUPLICATE_USER")
+        if User.query.filter(User.username == validated["username"]).first():
+            raise ConflictError("Nom d'utilisateur déjà utilisé.", code="DUPLICATE_USER")
+        if User.query.filter(User.email == validated["email"]).first():
+            raise ConflictError("Email déjà utilisé.", code="DUPLICATE_EMAIL")
         user = User(
             username=validated["username"],
             email=validated["email"],
@@ -42,7 +40,7 @@ class UserService:
         user.roles = UserService._resolve_roles(validated.get("role_codes", []))
         db.session.add(user)
         db.session.commit()
-        audit("create", "admin", "User", user.id, new_values={"username": user.username})
+        audit("create", "users", "User", user.id, new_values={"username": user.username})
         return user
 
     @staticmethod
@@ -60,7 +58,7 @@ class UserService:
         if "role_codes" in validated:
             user.roles = UserService._resolve_roles(validated["role_codes"])
         db.session.commit()
-        audit("update", "admin", "User", user.id, new_values={"username": user.username})
+        audit("update", "users", "User", user.id, new_values={"username": user.username})
         return user
 
     @staticmethod
@@ -68,7 +66,7 @@ class UserService:
         user = UserService._get_or_404(user_id)
         user.is_active = is_active
         db.session.commit()
-        audit("deactivate" if not is_active else "activate", "admin", "User", user.id,
+        audit("deactivate" if not is_active else "activate", "users", "User", user.id,
              new_values={"is_active": is_active})
         return user
 
@@ -84,6 +82,7 @@ class UserService:
         roles = []
         for code in role_codes:
             role = Role.query.filter_by(code=code).first()
-            if role:
-                roles.append(role)
+            if not role:
+                raise ValidationError(f"Rôle inconnu : {code}", code="UNKNOWN_ROLE")
+            roles.append(role)
         return roles
