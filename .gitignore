@@ -1,0 +1,48 @@
+# Environnement
+.env
+.env.local
+*.env.local
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+.tox/
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs & données
+*.log
+logs/
+uploads/
+
+# Base de données locale
+*.sqlite3
+*.db
+
+# Docs temporaires
+/docs/superpowers/specs/*.tmp
