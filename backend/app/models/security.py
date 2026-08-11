@@ -23,7 +23,12 @@ user_roles = db.Table(
     "user_roles",
     db.Column("user_id", db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
     db.Column("role_id", db.Integer, db.ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
-    db.Column("created_at", db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)),
+    db.Column(
+        "created_at",
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        server_default=db.func.now(),
+    ),
 )
 
 role_permissions = db.Table(
@@ -40,10 +45,12 @@ class User(TimestampMixin, db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False, index=True)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    full_name = db.Column(db.String(255), nullable=False, default="")
+    full_name = db.Column(db.String(255), nullable=False, default="", server_default="")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     last_login_at = db.Column(db.DateTime(timezone=True))
-    roles = db.relationship("Role", secondary=user_roles, backref="users", lazy="selectin")
+    roles = db.relationship(
+        "Role", secondary=user_roles, backref=db.backref("users", lazy="selectin"), lazy="selectin"
+    )
 
     def __init__(self, *args, **kwargs):
         password = kwargs.pop("password", None)
@@ -55,6 +62,8 @@ class User(TimestampMixin, db.Model):
         self.password_hash = generate_password_hash(password)
 
     def check_password(self, password):
+        if self.password_hash is None:
+            return False
         return check_password_hash(self.password_hash, password)
 
     @property
@@ -104,7 +113,7 @@ class Permission(TimestampMixin, db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
-    description = db.Column(db.String(255), nullable=False, default="")
+    description = db.Column(db.String(255), nullable=False, default="", server_default="")
 
     def to_dict(self):
         return {"id": self.id, "code": self.code, "description": self.description}

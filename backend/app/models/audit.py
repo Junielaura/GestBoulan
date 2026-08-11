@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import Text
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.extensions import db
-from app.models.base import TimestampMixin
 
 
 class AuditLog(db.Model):
@@ -19,4 +19,4 @@ class AuditLog(db.Model):
     new_values = db.Column(JSONB)
     timestamp = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
     ip_address = db.Column(db.String(64))
-    user_agent = db.Column(db.String(512))
+    user_agent = db.Column(Text)
