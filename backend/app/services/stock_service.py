@@ -1,0 +1,263 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import func, text
+
+from app.errors.exceptions import ConflictError, NotFoundError, ValidationError
+from app.extensions import db
+from app.models.reference import RawMaterial
+from app.models.stock import (
+    AdjustmentStatus, InventoryStatus, StockAdjustment, StockAdjustmentLine,
+    StockBatch, StockInventory, StockInventoryLine, StockLocation,
+    StockMovement, StockMovementDirection, StockMovementType,
+)
+from app.utils.audit import audit
+
+_DEFAULT_LOCATION_CODE = "DEFAULT"
+
+
+def ensure_default_location():
+    loc = StockLocation.query.filter_by(code=_DEFAULT_LOCATION_CODE).first()
+    if not loc:
+        loc = StockLocation(code=_DEFAULT_LOCATION_CODE, label="Défaut / Usine principale", is_default=True)
+        db.session.add(loc)
+        db.session.commit()
+    return loc
+
+
+def _default_location_id():
+    return ensure_default_location().id
+
+
+def batch_qty(batch_id):
+    """Solde signé d'un lot : les entrées ajoutent, les sorties soustraient."""
+    return db.session.query(
+        func.coalesce(
+            func.sum(db.case((StockMovement.direction == StockMovementDirection.IN, StockMovement.quantity), else_=-StockMovement.quantity)), 0
+        )
+    ).filter(StockMovement.batch_id == batch_id).scalar()
+
+
+def material_stock(material_id, location_id=None):
+    query = db.session.query(
+        func.coalesce(func.sum(db.case((StockMovement.direction == StockMovementDirection.IN, StockMovement.quantity), else_=-StockMovement.quantity)), 0)
+    ).join(StockBatch, StockBatch.id == StockMovement.batch_id).filter(StockBatch.material_id == material_id)
+    if location_id is not None:
+        query = query.filter(StockBatch.location_id == location_id)
+    return query.scalar()
+
+
+def material_available(material_id):
+    return material_stock(material_id)
+
+
+def create_batch(material_id, location_id, expiry_date=None, external_reference=None, supplier_id=None):
+    material = db.session.get(RawMaterial, material_id)
+    if not material:
+        raise ValidationError(f"Matière première introuvable : {material_id}", code="UNKNOWN_RAW_MATERIAL")
+    location = db.session.get(StockLocation, location_id)
+    if not location:
+        raise ValidationError(f"Emplacement introuvable : {location_id}", code="UNKNOWN_LOCATION")
+    if isinstance(expiry_date, str):
+        from datetime import datetime as _dt
+        expiry_date = _dt.fromisoformat(expiry_date)
+    if expiry_date and expiry_date.tzinfo is None:
+        expiry_date = expiry_date.replace(tzinfo=timezone.utc)
+    if expiry_date and expiry_date < datetime.now(timezone.utc):
+        raise ValidationError("La date d'expiration ne peut être antérieure à aujourd'hui.", code="INVALID_EXPIRY")
+    existing = StockBatch.query.filter_by(
+        material_id=material_id, external_reference=external_reference, location_id=location_id
+    ).first()
+    if existing:
+        return existing
+    batch = StockBatch(
+        reference=_next_batch_ref("LOT", material_id),
+        material_id=material_id, location_id=location_id,
+        expiry_date=expiry_date, external_reference=external_reference, supplier_id=supplier_id,
+    )
+    db.session.add(batch)
+    db.session.commit()
+    audit("create", "stock", "StockBatch", batch.id, new_values={"reference": batch.reference})
+    return batch
+
+
+def _next_batch_ref(prefix, material_id):
+    today = datetime.now(timezone.utc).strftime("%Y%m%d")
+    count = StockBatch.query.filter(StockBatch.reference.like(f"{prefix}-{today}-%")).count() + 1
+    return f"{prefix}-{today}-{count:04d}"
+
+
+def _next_ref(prefix):
+    today = datetime.now(timezone.utc).strftime("%Y%m%d")
+    table = StockAdjustment if prefix == "ADJ" else StockInventory
+    count = table.query.filter(table.reference.like(f"{prefix}-{today}-%")).count() + 1
+    return f"{prefix}-{today}-{count:04d}"
+
+
+def _insert_movement(batch_id, direction, movement_type, quantity, reference=None, unit_cost=None, notes=None):
+    mvt = StockMovement(
+        batch_id=batch_id, direction=direction, movement_type=movement_type,
+        quantity=quantity, reference=reference, unit_cost=unit_cost, notes=notes,
+    )
+    db.session.add(mvt)
+    return mvt
+
+
+def _lock_batch(batch_id):
+    return db.session.execute(
+        text("SELECT id FROM stock_batches WHERE id = :id FOR UPDATE"),
+        {"id": batch_id},
+    ).fetchone()
+
+
+def _apply_out_guarded(batch_id, quantity, movement_type, reference=None, notes=None):
+    _lock_batch(batch_id)
+    if batch_qty(batch_id) < quantity:
+        raise ConflictError(f"Stock insuffisant pour le lot {batch_id}.", code="INSUFFICIENT_STOCK")
+    return _insert_movement(batch_id, StockMovementDirection.OUT, movement_type, quantity, reference=reference, notes=notes)
+
+
+def receive_stock_from_receipt(receipt_id, reference, items, location_id):
+    """Entrée de stock liée à une réception. items : liste de dicts (material_id, quantity, unit_cost)."""
+    movements = []
+    for item in items:
+        material_id = item["material_id"]
+        quantity = Decimal(item["quantity"])
+        unit_cost = item.get("unit_cost")
+        batch = create_batch(material_id, location_id)
+        movements.append(
+            _insert_movement(batch.id, StockMovementDirection.IN, StockMovementType.RECEIPT, quantity, reference=reference, unit_cost=unit_cost)
+        )
+    db.session.commit()
+    return movements
+
+
+def adjust_create(data):
+    reason = data.get("reason")
+    if not reason:
+        raise ValidationError("Le motif est requis.", code="VALIDATION_ERROR")
+    adj = StockAdjustment(reference=_next_ref("ADJ"), reason=reason)
+    for line in data.get("lines", []):
+        qty = Decimal(line["quantity"])
+        if qty <= 0:
+            raise ValidationError("La quantité doit être positive.", code="VALIDATION_ERROR")
+        batch = db.session.get(StockBatch, line["batch_id"])
+        if not batch:
+            raise ValidationError(f"Lot introuvable : {line['batch_id']}", code="UNKNOWN_BATCH")
+        direction = line["direction"]
+        if isinstance(direction, str):
+            direction = StockMovementDirection[direction.upper()]
+        adj.lines.append(StockAdjustmentLine(
+            batch_id=line["batch_id"], direction=direction, quantity=qty,
+            unit_cost=line.get("unit_cost"),
+        ))
+    db.session.add(adj)
+    db.session.commit()
+    audit("create", "stock", "StockAdjustment", adj.id, new_values={"reference": adj.reference})
+    return adj
+
+
+def adjust_validate(adjustment_id):
+    adj = db.session.get(StockAdjustment, adjustment_id)
+    if not adj:
+        raise NotFoundError("Fiche d'ajustement introuvable.", code="ADJUSTMENT_NOT_FOUND")
+    if adj.status != AdjustmentStatus.DRAFT:
+        raise ConflictError("Seule une fiche brouillon peut être validée.", code="ADJUSTMENT_NOT_VALIDATABLE")
+    for line in adj.lines:
+        if line.direction == StockMovementDirection.OUT:
+            _apply_out_guarded(line.batch_id, line.quantity, StockMovementType.ADJUSTMENT, reference=adj.reference)
+        else:
+            _insert_movement(line.batch_id, StockMovementDirection.IN, StockMovementType.ADJUSTMENT, line.quantity, reference=adj.reference, unit_cost=line.unit_cost)
+    adj.status = AdjustmentStatus.VALIDATED
+    adj.validated_at = datetime.now(timezone.utc)
+    db.session.commit()
+    audit("validate", "stock", "StockAdjustment", adj.id, new_values={"status": adj.status.value})
+    return adj
+
+
+def adjust_cancel(adjustment_id):
+    adj = db.session.get(StockAdjustment, adjustment_id)
+    if not adj:
+        raise NotFoundError("Fiche d'ajustement introuvable.", code="ADJUSTMENT_NOT_FOUND")
+    if adj.status != AdjustmentStatus.DRAFT:
+        raise ConflictError("Seule une fiche brouillon peut être annulée.", code="ADJUSTMENT_NOT_CANCELLABLE")
+    adj.status = AdjustmentStatus.CANCELLED
+    db.session.commit()
+    return adj
+
+
+def inventory_create(location_id):
+    location = db.session.get(StockLocation, location_id)
+    if not location:
+        raise ValidationError(f"Emplacement introuvable : {location_id}", code="UNKNOWN_LOCATION")
+    inv = StockInventory(reference=_next_ref("INV"), location_id=location_id)
+    batches = StockBatch.query.filter_by(location_id=location_id, is_active=True).all()
+    for batch in batches:
+        inv.lines.append(StockInventoryLine(batch_id=batch.id, book_quantity=batch_qty(batch.id)))
+    db.session.add(inv)
+    db.session.commit()
+    audit("create", "stock", "StockInventory", inv.id, new_values={"reference": inv.reference})
+    return inv
+
+
+def inventory_complete(inventory_id, lines_data):
+    inv = db.session.get(StockInventory, inventory_id)
+    if not inv:
+        raise NotFoundError("Inventaire introuvable.", code="INVENTORY_NOT_FOUND")
+    if inv.status != InventoryStatus.DRAFT:
+        raise ConflictError("Statut d'inventaire non autorisé.", code="INVENTORY_NOT_COMPLETABLE")
+    mapping = {line.batch_id: line for line in inv.lines}
+    for entry in lines_data:
+        line = mapping.get(entry["batch_id"])
+        if not line:
+            raise ValidationError(f"Lot inconnu : {entry['batch_id']}", code="UNKNOWN_INVENTORY_LOT")
+        counted = Decimal(entry["counted_quantity"])
+        if counted < 0:
+            raise ValidationError("La quantité comptée doit être positive.", code="VALIDATION_ERROR")
+        line.counted_quantity = counted
+    inv.status = InventoryStatus.COMPLETE
+    inv.counted_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return inv
+
+
+def inventory_validate(inventory_id):
+    inv = db.session.get(StockInventory, inventory_id)
+    if not inv:
+        raise NotFoundError("Inventaire introuvable.", code="INVENTORY_NOT_FOUND")
+    if inv.status != InventoryStatus.COMPLETE:
+        raise ConflictError("L'inventaire doit être complet pour être validé.", code="INVENTORY_NOT_VALIDATABLE")
+    for line in inv.lines:
+        if line.counted_quantity is None:
+            raise ValidationError(f"Quantité comptée manquante pour le lot {line.batch_id}.", code="INVALID_INVENTORY")
+        book = Decimal(line.book_quantity or 0)
+        counted = Decimal(line.counted_quantity or 0)
+        variance = counted - book
+        if variance > 0:
+            _insert_movement(line.batch_id, StockMovementDirection.IN, StockMovementType.INVENTORY, variance, reference=inv.reference)
+        elif variance < 0:
+            _apply_out_guarded(line.batch_id, abs(variance), StockMovementType.INVENTORY, reference=inv.reference)
+    inv.status = InventoryStatus.VALIDATED
+    inv.validated_by = _current_user_id()
+    db.session.commit()
+    audit("validate", "stock", "StockInventory", inv.id, new_values={"status": inv.status.value})
+    return inv
+
+
+def fefo_lots(material_id):
+    batches = (
+        StockBatch.query
+        .filter(StockBatch.material_id == material_id, StockBatch.is_active.is_(True), StockBatch.blocked.is_(False))
+        .order_by(StockBatch.expiry_date.asc().nullslast())
+        .all()
+    )
+    return [(b, batch_qty(b.id)) for b in batches]
+
+
+def _current_user_id():
+    try:
+        from flask_jwt_extended import get_jwt_identity
+        identity = get_jwt_identity()
+        return int(identity) if identity else None
+    except RuntimeError:
+        return None
