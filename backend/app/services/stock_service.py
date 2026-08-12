@@ -15,13 +15,15 @@ from app.utils.audit import audit
 
 _DEFAULT_LOCATION_CODE = "DEFAULT"
 
+_REF_LOCK_KEYS = {"LOT": 41, "ADJ": 42, "INV": 43}
+
 
 def ensure_default_location():
     loc = StockLocation.query.filter_by(code=_DEFAULT_LOCATION_CODE).first()
     if not loc:
         loc = StockLocation(code=_DEFAULT_LOCATION_CODE, label="Défaut / Usine principale", is_default=True)
         db.session.add(loc)
-        db.session.commit()
+        db.session.flush()
     return loc
 
 
@@ -65,11 +67,12 @@ def create_batch(material_id, location_id, expiry_date=None, external_reference=
         expiry_date = expiry_date.replace(tzinfo=timezone.utc)
     if expiry_date and expiry_date < datetime.now(timezone.utc):
         raise ValidationError("La date d'expiration ne peut être antérieure à aujourd'hui.", code="INVALID_EXPIRY")
-    existing = StockBatch.query.filter_by(
-        material_id=material_id, external_reference=external_reference, location_id=location_id
-    ).first()
-    if existing:
-        return existing
+    if external_reference is not None:
+        existing = StockBatch.query.filter_by(
+            material_id=material_id, external_reference=external_reference
+        ).first()
+        if existing:
+            return existing
     batch = StockBatch(
         reference=_next_batch_ref("LOT", material_id),
         material_id=material_id, location_id=location_id,
@@ -83,13 +86,22 @@ def create_batch(material_id, location_id, expiry_date=None, external_reference=
     return batch
 
 
+def _lock_ref(prefix):
+    db.session.execute(
+        text("SELECT pg_advisory_xact_lock(:key)"),
+        {"key": _REF_LOCK_KEYS[prefix]},
+    )
+
+
 def _next_batch_ref(prefix, material_id):
+    _lock_ref(prefix)
     today = datetime.now(timezone.utc).strftime("%Y%m%d")
     count = StockBatch.query.filter(StockBatch.reference.like(f"{prefix}-{today}-%")).count() + 1
     return f"{prefix}-{today}-{count:04d}"
 
 
 def _next_ref(prefix):
+    _lock_ref(prefix)
     today = datetime.now(timezone.utc).strftime("%Y%m%d")
     table = StockAdjustment if prefix == "ADJ" else StockInventory
     count = table.query.filter(table.reference.like(f"{prefix}-{today}-%")).count() + 1
@@ -109,6 +121,20 @@ def _lock_batch(batch_id):
     return db.session.execute(
         text("SELECT id FROM stock_batches WHERE id = :id FOR UPDATE"),
         {"id": batch_id},
+    ).fetchone()
+
+
+def _lock_adjustment(adjustment_id):
+    return db.session.execute(
+        text("SELECT id FROM stock_adjustments WHERE id = :id FOR UPDATE"),
+        {"id": adjustment_id},
+    ).fetchone()
+
+
+def _lock_inventory(inventory_id):
+    return db.session.execute(
+        text("SELECT id FROM stock_inventories WHERE id = :id FOR UPDATE"),
+        {"id": inventory_id},
     ).fetchone()
 
 
@@ -142,6 +168,11 @@ def receive_stock_from_receipt_at_create(receipt, po):
     """
     movements = []
     for item in receipt.items:
+        if item.quantity_received <= 0:
+            raise ValidationError(
+                "La quantité reçue doit être strictement positive.",
+                code="INVALID_RECEIPT_QUANTITY",
+            )
         material_id = _material_id_from_po_item(po, item.purchase_order_item_id)
         unit_cost = _unit_price_from_po_item(po, item.purchase_order_item_id)
         batch = create_batch(
@@ -200,6 +231,7 @@ def adjust_create(data):
 
 
 def adjust_validate(adjustment_id):
+    _lock_adjustment(adjustment_id)
     adj = db.session.get(StockAdjustment, adjustment_id)
     if not adj:
         raise NotFoundError("Fiche d'ajustement introuvable.", code="ADJUSTMENT_NOT_FOUND")
@@ -243,6 +275,7 @@ def inventory_create(location_id):
 
 
 def inventory_complete(inventory_id, lines_data):
+    _lock_inventory(inventory_id)
     inv = db.session.get(StockInventory, inventory_id)
     if not inv:
         raise NotFoundError("Inventaire introuvable.", code="INVENTORY_NOT_FOUND")
@@ -264,6 +297,7 @@ def inventory_complete(inventory_id, lines_data):
 
 
 def inventory_validate(inventory_id):
+    _lock_inventory(inventory_id)
     inv = db.session.get(StockInventory, inventory_id)
     if not inv:
         raise NotFoundError("Inventaire introuvable.", code="INVENTORY_NOT_FOUND")

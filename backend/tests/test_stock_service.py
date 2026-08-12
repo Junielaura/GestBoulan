@@ -65,6 +65,32 @@ def test_default_location_created(app):
         assert loc.code == "DEFAULT"
 
 
+def test_ensure_default_location_no_premature_commit(app):
+    with app.app_context():
+        default = StockLocation.query.filter_by(code="DEFAULT").first()
+        assert default is not None
+        tmp_code = f"TMP-{uuid4().hex[:8]}"
+        default.code = tmp_code
+        db.session.commit()
+    try:
+        ensure_default_location = stock_service.ensure_default_location
+        with app.app_context():
+            loc2 = StockLocation(code=f"LOC-{uuid4().hex[:8]}", label="Emplacement pre-commit")
+            db.session.add(loc2)
+            db.session.flush()
+            assert ensure_default_location().code == "DEFAULT"
+            db.session.rollback()
+            db.session.expire_all()
+            assert StockLocation.query.filter_by(code="DEFAULT").first() is None
+            assert StockLocation.query.filter_by(code=loc2.code).first() is None
+    finally:
+        with app.app_context():
+            old = StockLocation.query.filter_by(code=tmp_code).first()
+            if old:
+                old.code = "DEFAULT"
+                db.session.commit()
+
+
 # ---------------------------------------------------------------------------
 # Entrée / réception + solde
 # ---------------------------------------------------------------------------
@@ -188,6 +214,31 @@ def test_inventory_create_complete_validate(app):
         validated = stock_service.inventory_validate(completed.id)
         assert validated.status == InventoryStatus.VALIDATED
         assert stock_service.batch_qty(batch_id) == Decimal("8")
+
+
+# ---------------------------------------------------------------------------
+# Création de lots : dédup conformément à la contrainte unique
+# ---------------------------------------------------------------------------
+
+def test_create_batch_dedups_on_material_and_external_ref(app):
+    with app.app_context():
+        loc_a = _unique_location(app)
+        loc_b = _unique_location(app)
+        mid = _material(app)
+        batch_a = stock_service.create_batch(mid, loc_a, external_reference="EXT-DEDUP")
+        batch_b = stock_service.create_batch(mid, loc_b, external_reference="EXT-DEDUP")
+        assert batch_a.id == batch_b.id
+
+
+def test_create_batch_without_external_ref_allows_multiple(app):
+    with app.app_context():
+        loc_id = _unique_location(app)
+        mid = _material(app)
+        batch_a = stock_service.create_batch(mid, loc_id)
+        batch_b = stock_service.create_batch(mid, loc_id)
+        assert batch_a.id != batch_b.id
+        assert batch_a.external_reference is None
+        assert batch_b.external_reference is None
 
 
 # ---------------------------------------------------------------------------
