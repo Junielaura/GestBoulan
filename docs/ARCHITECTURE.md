@@ -72,3 +72,33 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 - PUT `/{id}` (mise à jour) → 200
 - DELETE `/{id}` (soft-delete) → 200
 - POST `/{id}/reactivate` (réactivation) → 200
+
+## Fournisseurs & Achats (jalon 3)
+
+### Modèles (`models/purchasing.py`)
+- `Supplier` (code unique, nom, email, téléphone, adresse, `is_active`) + `SupplierContact` (cascade)
+- `PurchaseOrder` (référence unique `ACH-YYYYMMDD-XXXX`, fournisseur, statut draft/sent/received/cancelled, `delivered_qty`)
+  - `PurchaseOrderItem` (matière première, quantité, prix unitaire, quantité reçue)
+- `GoodsReceipt` (référence unique `REC-YYYYMMDD-XXXX`, commande liée, date de livraison)
+  - `GoodsReceiptItem` (article de commande, quantité reçue, condition "ok/abimé/…")
+
+### Logique métier (`services/purchasing_service.py`)
+- Cycle de commande : **draft** → **sent** (`/send`, permission `purchase.validate`) → réceptions → **received** (auto)
+  - ou **cancelled** (depuis draft/sent)
+- Une commande ne peut être modifiée qu'à l'état **draft** (409 ORDER_NOT_DRAFT)
+- Réception validée uniquement sur commande **sent** (409 ORDER_NOT_RECEIVABLE)
+- Quantité reçue ≤ reste à recevoir (422 RECEIPT_EXCEEDS_ORDER) ; rejet si article déjà totalement reçu (409 ITEM_ALREADY_RECEIVED)
+- Une ligne par matière première par commande (422 DUPLICATE_ORDER_LINE)
+- `delivered_qty` cumulée ; passage à **received** lorsque toutes les lignes sont réglées
+- Références générées automatiquement (`ACH-`/`REC-` + date + séquence)
+- Un fournisseur désactivé ne peut être modifié que par réactivation (422 SUPPLIER_DISABLED)
+
+### Permissions
+- `supplier.*` (read/create/update), `purchase.*` (read/create/update/validate), `receipt.*` (read/create)
+- RBAC : magasinier (crud fournisseurs, crud commandes, réceptions), responsable_production (lecture), directeur (validation `/send`), admin (tout)
+
+### API (`/api/v1`)
+- `/suppliers` — GET (liste paginée, `search`, `is_active`), POST, GET `/{id}`, PUT `/{id}`
+- `/purchase-orders` — GET (pagination, `status`, `supplier_id`, `search`), POST, GET `/{id}` (avec `items`), PUT `/{id}`, POST `/{id}/send`, POST `/{id}/cancel`
+- `/goods-receipts` — GET (pagination, `purchase_order_id`, `search`), POST, GET `/{id}` (avec `items`)
+- Créations → 201 ; lecture/update/actions → 200

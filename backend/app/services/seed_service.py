@@ -1,7 +1,15 @@
 from app.extensions import db
+from app.models.purchasing import Supplier
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.models.security import Permission, Role, RoleCode, User
 from app.permissions.permissions import PERMISSION_DEFINITIONS, ROLE_DEFAULT_PERMISSIONS
+
+DEMO_SUPPLIERS = [
+    ("F-001", "Minoterie du Cameroun", "contact@minoteriecm.local", "+237 600 000 001", "Douala, Cameroun"),
+    ("F-002", "Ferme Laiterie de l'Ouest", "ventes@fermelait.local", "+237 600 000 002", "Bafoussam, Cameroun"),
+    ("F-003", "Cacao Puro SA", "commercial@cacaopuro.local", "+237 600 000 003", "Nkolbisson, Yaoundé"),
+    ("F-004", "Beurrerie Centrale", "info@beurrerie.local", "+237 600 000 004", "Bonabéri, Douala"),
+]
 
 DEMO_REFERENCE_DATA = {
     "units": [
@@ -94,6 +102,7 @@ def ensure_base_data():
         user.roles = roles
 
     _seed_reference_data()
+    _seed_suppliers()
 
     db.session.commit()
 
@@ -139,6 +148,14 @@ def _seed_reference_data():
                 reference=ref, label=label,
                 category_id=rmc_map[cat_code].id, unit_id=units[unit_code].id,
                 purchase_price=price,
+            ))
+
+
+def _seed_suppliers():
+    for code, name, email, phone, address in DEMO_SUPPLIERS:
+        if not Supplier.query.filter_by(code=code).first():
+            db.session.add(Supplier(
+                code=code, name=name, email=email, phone=phone, address=address,
             ))
 
 

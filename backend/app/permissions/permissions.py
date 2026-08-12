@@ -133,7 +133,8 @@ ROLE_DEFAULT_PERMISSIONS = {
         "unit.read", "unit.create", "unit.update", "unit.delete",
         "supplier.read", "supplier.create", "supplier.update",
         "stock.read", "stock.adjust", "stock.movement", "stock.inventory",
-        "purchase.read", "receipt.read", "receipt.create",
+        "purchase.read", "purchase.create", "purchase.update",
+        "receipt.read", "receipt.create",
         "production.read", "dashboard.read", "notification.read",
     },
     "RESPONSABLE_QUALITE": {
