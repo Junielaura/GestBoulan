@@ -51,7 +51,7 @@ def material_available(material_id):
     return material_stock(material_id)
 
 
-def create_batch(material_id, location_id, expiry_date=None, external_reference=None, supplier_id=None):
+def create_batch(material_id, location_id, expiry_date=None, external_reference=None, supplier_id=None, commit=True):
     material = db.session.get(RawMaterial, material_id)
     if not material:
         raise ValidationError(f"Matière première introuvable : {material_id}", code="UNKNOWN_RAW_MATERIAL")
@@ -76,8 +76,10 @@ def create_batch(material_id, location_id, expiry_date=None, external_reference=
         expiry_date=expiry_date, external_reference=external_reference, supplier_id=supplier_id,
     )
     db.session.add(batch)
-    db.session.commit()
-    audit("create", "stock", "StockBatch", batch.id, new_values={"reference": batch.reference})
+    db.session.flush()
+    if commit:
+        db.session.commit()
+        audit("create", "stock", "StockBatch", batch.id, new_values={"reference": batch.reference})
     return batch
 
 
@@ -115,6 +117,46 @@ def _apply_out_guarded(batch_id, quantity, movement_type, reference=None, notes=
     if batch_qty(batch_id) < quantity:
         raise ConflictError(f"Stock insuffisant pour le lot {batch_id}.", code="INSUFFICIENT_STOCK")
     return _insert_movement(batch_id, StockMovementDirection.OUT, movement_type, quantity, reference=reference, notes=notes)
+
+
+def _material_id_from_po_item(po, po_item_id):
+    for it in po.items:
+        if it.id == po_item_id:
+            return it.raw_material_id
+    raise NotFoundError("Ligne de commande introuvable.", code="PO_ITEM_NOT_FOUND")
+
+
+def _unit_price_from_po_item(po, po_item_id):
+    for it in po.items:
+        if it.id == po_item_id:
+            return it.unit_price
+    raise NotFoundError("Ligne de commande introuvable.", code="PO_ITEM_NOT_FOUND")
+
+
+def receive_stock_from_receipt_at_create(receipt, po):
+    """Entrée de stock automatique lors de la création d'une réception.
+
+    Lit les quantités depuis ``receipt.items`` et crée un lot par réception
+    (``external_reference=receipt.reference``) afin de préserver le traçage
+    des lots. Ne commit pas : le commit est assuré par l'appelant.
+    """
+    movements = []
+    for item in receipt.items:
+        material_id = _material_id_from_po_item(po, item.purchase_order_item_id)
+        unit_cost = _unit_price_from_po_item(po, item.purchase_order_item_id)
+        batch = create_batch(
+            material_id=material_id,
+            location_id=_default_location_id(),
+            external_reference=receipt.reference,
+            supplier_id=po.supplier_id,
+            commit=False,
+        )
+        movements.append(_insert_movement(
+            batch.id, StockMovementDirection.IN, StockMovementType.RECEIPT,
+            item.quantity_received, reference=receipt.reference, unit_cost=unit_cost,
+        ))
+    db.session.add_all(movements)
+    return movements
 
 
 def receive_stock_from_receipt(receipt_id, reference, items, location_id):

@@ -11,6 +11,7 @@ from app.schemas.purchasing import (
     GoodsReceiptCreateSchema, PurchaseOrderCreateSchema, PurchaseOrderUpdateSchema,
     SupplierCreateSchema, SupplierUpdateSchema,
 )
+from app.services import stock_service
 from app.utils.audit import audit
 
 SUPPLIER_UNIQUE = "code"
@@ -189,6 +190,7 @@ def create_goods_receipt(data):
         receipt.items.append(GoodsReceiptItem(**item_data))
     db.session.add(receipt)
     _apply_receipt_to_po(po, receipt)
+    stock_service.receive_stock_from_receipt_at_create(receipt, po)
     db.session.commit()
     audit("create", "goods-receipts", "GoodsReceipt", receipt.id, new_values={"reference": receipt.reference})
     return receipt
