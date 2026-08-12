@@ -3,6 +3,7 @@ from app.models.purchasing import Supplier
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.models.security import Permission, Role, RoleCode, User
 from app.permissions.permissions import PERMISSION_DEFINITIONS, ROLE_DEFAULT_PERMISSIONS
+from app.services import stock_service
 
 DEMO_SUPPLIERS = [
     ("F-001", "Minoterie du Cameroun", "contact@minoteriecm.local", "+237 600 000 001", "Douala, Cameroun"),
@@ -103,6 +104,7 @@ def ensure_base_data():
 
     _seed_reference_data()
     _seed_suppliers()
+    stock_service.ensure_default_location()
 
     db.session.commit()
 

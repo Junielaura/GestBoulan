@@ -58,3 +58,9 @@ def test_seed_returns_products(app):
             assert Product.query.filter_by(reference=ref).count() == 1
         for ref in ("M-FAR-001", "M-CHO-001", "M-CAC-001"):
             assert RawMaterial.query.filter_by(reference=ref).count() == 1
+
+
+def test_default_stock_location_seeded(app):
+    with app.app_context():
+        from app.models.stock import StockLocation
+        assert StockLocation.query.filter_by(code="DEFAULT").first() is not None

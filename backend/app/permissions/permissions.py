@@ -32,6 +32,7 @@ PERMISSION_DEFINITIONS = {
     "stock.adjust": "Ajuster le stock",
     "stock.movement": "Enregistrer un mouvement",
     "stock.inventory": "Réaliser un inventaire",
+    "stock.location": "Gérer les emplacements de stock",
     # Recettes
     "recipe.read": "Voir les recettes",
     "recipe.create": "Créer une recette",
@@ -133,6 +134,7 @@ ROLE_DEFAULT_PERMISSIONS = {
         "unit.read", "unit.create", "unit.update", "unit.delete",
         "supplier.read", "supplier.create", "supplier.update",
         "stock.read", "stock.adjust", "stock.movement", "stock.inventory",
+        "stock.location",
         "purchase.read", "purchase.create", "purchase.update",
         "receipt.read", "receipt.create",
         "production.read", "dashboard.read", "notification.read",
