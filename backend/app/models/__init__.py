@@ -7,6 +7,11 @@ from app.models.purchasing import (
 )
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.models.security import Permission, RefreshToken, Role, RoleCode, User
+from app.models.stock import (
+    StockAdjustment, StockAdjustmentLine, StockBatch, StockInventory,
+    StockInventoryLine, StockLocation, StockMovement,
+    StockMovementDirection, StockMovementType,
+)
 
 __all__ = [
     "AuditLog", "Notification", "Permission", "RefreshToken", "Role", "RoleCode", "User",
@@ -14,4 +19,8 @@ __all__ = [
     "Supplier", "SupplierContact",
     "PurchaseOrder", "PurchaseOrderItem", "PurchaseOrderStatus",
     "GoodsReceipt", "GoodsReceiptItem",
+    "StockLocation", "StockBatch", "StockMovement",
+    "StockMovementDirection", "StockMovementType",
+    "StockAdjustment", "StockAdjustmentLine",
+    "StockInventory", "StockInventoryLine",
 ]
