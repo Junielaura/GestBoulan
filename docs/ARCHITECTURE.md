@@ -102,3 +102,32 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 - `/purchase-orders` — GET (pagination, `status`, `supplier_id`, `search`), POST, GET `/{id}` (avec `items`), PUT `/{id}`, POST `/{id}/send`, POST `/{id}/cancel`
 - `/goods-receipts` — GET (pagination, `purchase_order_id`, `search`), POST, GET `/{id}` (avec `items`)
 - Créations → 201 ; lecture/update/actions → 200
+
+## Stock & Entrées (jalon 4)
+
+### Modèles (`models/stock.py`)
+- `StockLocation` (site/entrepôt/zone, un par défaut "Défaut / Usine principale" seeded)
+- `StockBatch` (référence `LOT-...`, matière, emplacement, date d'expiration, fournisseur, référence externe, bloqué/qualité)
+- `StockMovement` (direction in/out, type receipt/adjustment/inventory/…, quantité > 0 CHECK, coût historique, référence, user)
+- `StockAdjustment` + `StockAdjustmentLine` (fiche draft→validated, lignes sans effet avant validation)
+- `StockInventory` + `StockInventoryLine` (comptage book/count/variance)
+
+### Principe : stock = mouvements
+- Le solde n'est jamais stocké sur le lot ; il est calculé par `SUM` des quantités signées (`batch_qty`, `material_stock`).
+- Les sorties s'exécutent dans une transaction avec `SELECT ... FOR UPDATE` sur `stock_batches` (`_apply_out_guarded`) : toute sortie > solde lève 409 `INSUFFICIENT_STOCK` (anti-stock-négatif, y compris en concurrence).
+
+### Intégration achats
+- `purchasing_service.create_goods_receipt` appelle `stock_service.receive_stock_from_receipt_at_create` dans la même transaction → une réception augmente le stock automatiquement.
+
+### Service (`services/stock_service.py`)
+- `ensure_default_location`, `batch_qty`, `material_stock`, `material_available`, `create_batch`
+- `adjust_create/validate/cancel`, `inventory_create/complete/validate`, `fefo_lots` (FEFO par date d'expiration)
+
+### API (`/api/v1/stock`)
+- `/locations`, `/batches` (+ `/batches/<id>/movements`), `/materials`, `/adjustments`, `/inventories`
+- RBAC : magasinier (lecture + mouvement + emplacement + ajustement + inventaire), resp_prod (lecture), admin (tout), autres lecture si permission
+
+### Tests
+- Contraintes CHECK (quantité > 0, coût >= 0), génération référence lot
+- Entrée auto réception → stock, sortie > stock → 409, ajustement/inventaire → mouvements, FEFO
+- Concurrence : 2 threads sortent la même quantité restante → un seul ok (`FOR UPDATE`)
