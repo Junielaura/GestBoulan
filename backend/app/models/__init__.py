@@ -13,6 +13,16 @@ from app.models.stock import (
     StockInventoryLine, StockLocation, StockMovement,
     StockMovementDirection, StockMovementType,
 )
+from app.models.quality import (
+    QualityControl,
+    QualityControlStatus,
+    QualityCriterion,
+    QualityCriterionCategory,
+    QualityCriterionType,
+    QualityResult,
+    QualityResultStatus,
+    QualityTargetType,
+)
 
 __all__ = [
     "AuditLog", "Notification", "Permission", "RefreshToken", "Role", "RoleCode", "User",
@@ -25,4 +35,7 @@ __all__ = [
     "StockMovementDirection", "StockMovementType",
     "StockAdjustment", "StockAdjustmentLine",
     "StockInventory", "StockInventoryLine",
+    "QualityCriterion", "QualityControl", "QualityResult",
+    "QualityResultStatus", "QualityControlStatus",
+    "QualityTargetType", "QualityCriterionCategory", "QualityCriterionType",
 ]
