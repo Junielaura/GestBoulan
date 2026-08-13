@@ -64,3 +64,27 @@ def test_default_stock_location_seeded(app):
     with app.app_context():
         from app.models.stock import StockLocation
         assert StockLocation.query.filter_by(code="DEFAULT").first() is not None
+
+
+def test_seed_creates_demo_recipes(app):
+    with app.app_context():
+        from app.models.recipe import Recipe, RecipeVersionStatus
+        for code, product_ref in (("R-PAIN-001", "P-PAIN-001"), ("R-VIEN-001", "P-VIEN-001")):
+            recipe = Recipe.query.filter_by(code=code).first()
+            assert recipe is not None
+            product = Product.query.filter_by(reference=product_ref).first()
+            assert recipe.product_id == product.id
+            current = recipe.current_version()
+            assert current is not None
+            assert current.status == RecipeVersionStatus.CURRENT.value
+            assert len(current.ingredients) >= 1
+
+
+def test_seed_recipes_idempotent(app):
+    with app.app_context():
+        from app.models.recipe import Recipe
+        before = Recipe.query.count()
+        ensure_base_data()
+        assert Recipe.query.count() == before
+
+

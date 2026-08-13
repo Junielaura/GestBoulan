@@ -1,6 +1,9 @@
+from decimal import Decimal
+
 from app.extensions import db
 from app.models.purchasing import Supplier
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
+from app.models.recipe import Recipe, RecipeIngredient, RecipeVersion, RecipeVersionStatus
 from app.models.security import Permission, Role, RoleCode, User
 from app.permissions.permissions import PERMISSION_DEFINITIONS, ROLE_DEFAULT_PERMISSIONS
 from app.services import stock_service
@@ -105,6 +108,7 @@ def ensure_base_data():
     _seed_reference_data()
     _seed_suppliers()
     stock_service.ensure_default_location()
+    _seed_recipes()
 
     db.session.commit()
 
@@ -159,6 +163,55 @@ def _seed_suppliers():
             db.session.add(Supplier(
                 code=code, name=name, email=email, phone=phone, address=address,
             ))
+
+
+def _seed_recipes():
+    demo_recipes = [
+        {
+            "code": "R-PAIN-001",
+            "product_ref": "P-PAIN-001",
+            "label": "Pain classique",
+            "yield_qty": "100",
+            "ingredients": [
+                ("M-FAR-001", "25", "5"),
+                ("M-SEL-001", "0.3", "0"),
+                ("M-SUC-001", "0.5", "0"),
+                ("M-LEV-001", "0.5", "0"),
+                ("M-LAI-001", "15", "0"),
+            ],
+        },
+        {
+            "code": "R-VIEN-001",
+            "product_ref": "P-VIEN-001",
+            "label": "Croissant",
+            "yield_qty": "50",
+            "ingredients": [
+                ("M-FAR-001", "5", "0"),
+                ("M-BEU-001", "1.5", "0"),
+                ("M-LAI-001", "2", "0"),
+                ("M-LEV-001", "0.2", "0"),
+            ],
+        },
+    ]
+    for spec in demo_recipes:
+        if Recipe.query.filter_by(code=spec["code"]).first():
+            continue
+        product = Product.query.filter_by(reference=spec["product_ref"]).first()
+        recipe = Recipe(code=spec["code"], product_id=product.id, label=spec["label"])
+        version = RecipeVersion(
+            version="1.0",
+            status=RecipeVersionStatus.CURRENT.value,
+            yield_qty=Decimal(spec["yield_qty"]),
+        )
+        for mat_ref, qty, loss in spec["ingredients"]:
+            material = RawMaterial.query.filter_by(reference=mat_ref).first()
+            version.ingredients.append(RecipeIngredient(
+                raw_material_id=material.id,
+                quantity=Decimal(qty),
+                loss_pct=Decimal(loss),
+            ))
+        recipe.versions.append(version)
+        db.session.add(recipe)
 
 
 def _role_name(role_code):

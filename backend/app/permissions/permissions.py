@@ -158,7 +158,7 @@ ROLE_DEFAULT_PERMISSIONS = {
         "dashboard.read", "notification.read",
     },
     "OPERATEUR": {
-        "product.read", "raw_material.read", "stock.read", "production.read",
-        "quality.read", "notification.read",
+        "product.read", "raw_material.read", "recipe.read", "stock.read",
+        "production.read", "quality.read", "notification.read",
     },
 }

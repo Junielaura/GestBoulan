@@ -11,15 +11,19 @@ def app():
     with application.app_context():
         db.drop_all()
         db.create_all()
+        ensure_base_data()
     yield application
     with application.app_context():
         db.session.remove()
         db.drop_all()
 
 
-@pytest.fixture(scope="session", autouse=True)
-def seed(app):
+@pytest.fixture(autouse=True)
+def _reset_db(app):
+    """Reinitialise la base entre chaque test (isolation) sans recréer l'app."""
     with app.app_context():
+        db.drop_all()
+        db.create_all()
         ensure_base_data()
 
 

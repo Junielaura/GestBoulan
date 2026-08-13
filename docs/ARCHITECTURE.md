@@ -131,3 +131,26 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 - Contraintes CHECK (quantité > 0, coût >= 0), génération référence lot
 - Entrée auto réception → stock, sortie > stock → 409, ajustement/inventaire → mouvements, FEFO
 - Concurrence : 2 threads sortent la même quantité restante → un seul ok (`FOR UPDATE`)
+
+## Recettes & Calcul des besoins (jalon 5)
+
+### Modèles (`models/recipe.py`)
+- `Recipe` (code unique `R-...`, produit fini cible, soft-delete) — une seule version `current` par recette
+- `RecipeVersion` (version `"1.0"`, statut `draft|current|archived`, rendement, temps, température, instructions) — **immuable** une fois `current`/`archived`
+- `RecipeIngredient` (matière, quantité pour le rendement, pertes théoriques `loss_pct`)
+
+### Principe : versionnage immuable
+- Toute édition passe par une nouvelle version : `draft` modifiable, publication → `current` (l'ancienne passe `archived`).
+- `compute_requirements(version, target_qty)` = `target_qty / yield × quantity × (1 + loss_pct/100)`.
+- `check_availability` compare les besoins à `stock_service.material_available` et signale `shortfall`.
+
+### Service (`services/recipe_service.py`)
+- `create_recipe`, `update_recipe`, `publish_recipe`, `version_recipe`, `list_recipes`, `get_recipe`
+- `compute_requirements`, `check_availability`, `current_version()` (figeage recette pour production)
+
+### API (`/api/v1/recipes`)
+- CRUD + `/publish`, `/versions`, `/requirements`, `/availability` ; RBAC `recipe.read/create/update/version`
+- `resp_prod` écrit/versionne, `opérateur` lecture seule, `directeur`/`admin` lecture (READ_ALL)
+
+### Intégration production (jalon 6)
+- L'OF fige `recipe_version_id` au moment de la création (immutabilité historique) ; la consommation reprend `compute_requirements`.
