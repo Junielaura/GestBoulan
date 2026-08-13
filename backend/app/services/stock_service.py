@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, text
+from sqlalchemy import Integer, cast, func, text
 
 from app.errors.exceptions import ConflictError, NotFoundError, ValidationError
 from app.extensions import db
@@ -53,10 +53,39 @@ def material_available(material_id):
     return material_stock(material_id)
 
 
-def create_batch(material_id, location_id, expiry_date=None, external_reference=None, supplier_id=None, commit=True):
-    material = db.session.get(RawMaterial, material_id)
-    if not material:
-        raise ValidationError(f"Matière première introuvable : {material_id}", code="UNKNOWN_RAW_MATERIAL")
+def product_stock(product_id, location_id=None):
+    query = db.session.query(
+        func.coalesce(func.sum(db.case((StockMovement.direction == StockMovementDirection.IN, StockMovement.quantity), else_=-StockMovement.quantity)), 0)
+    ).join(StockBatch, StockBatch.id == StockMovement.batch_id).filter(StockBatch.product_id == product_id)
+    if location_id is not None:
+        query = query.filter(StockBatch.location_id == location_id)
+    return query.scalar()
+
+
+def product_available(product_id):
+    return product_stock(product_id)
+
+
+def create_batch(material_id=None, location_id=None, expiry_date=None, external_reference=None,
+                 supplier_id=None, commit=True, product_id=None):
+    if material_id is not None and product_id is not None:
+        raise ValidationError(
+            "Un lot ne peut référencer qu'une matière première OU un produit fini.",
+            code="INVALID_BATCH_TARGET",
+        )
+    if material_id is None and product_id is None:
+        raise ValidationError("Une matière première ou un produit fini est requis.", code="INVALID_BATCH_TARGET")
+    if material_id is not None:
+        material = db.session.get(RawMaterial, material_id)
+        if not material:
+            raise ValidationError(f"Matière première introuvable : {material_id}", code="UNKNOWN_RAW_MATERIAL")
+    if product_id is not None:
+        from app.models.reference import Product
+        product = db.session.get(Product, product_id)
+        if not product:
+            raise ValidationError(f"Produit fini introuvable : {product_id}", code="UNKNOWN_PRODUCT")
+    if location_id is None:
+        location_id = _default_location_id()
     location = db.session.get(StockLocation, location_id)
     if not location:
         raise ValidationError(f"Emplacement introuvable : {location_id}", code="UNKNOWN_LOCATION")
@@ -69,13 +98,13 @@ def create_batch(material_id, location_id, expiry_date=None, external_reference=
         raise ValidationError("La date d'expiration ne peut être antérieure à aujourd'hui.", code="INVALID_EXPIRY")
     if external_reference is not None:
         existing = StockBatch.query.filter_by(
-            material_id=material_id, external_reference=external_reference
+            material_id=material_id, product_id=product_id, external_reference=external_reference
         ).first()
         if existing:
             return existing
     batch = StockBatch(
         reference=_next_batch_ref("LOT", material_id),
-        material_id=material_id, location_id=location_id,
+        material_id=material_id, product_id=product_id, location_id=location_id,
         expiry_date=expiry_date, external_reference=external_reference, supplier_id=supplier_id,
     )
     db.session.add(batch)
@@ -96,16 +125,24 @@ def _lock_ref(prefix):
 def _next_batch_ref(prefix, material_id):
     _lock_ref(prefix)
     today = datetime.now(timezone.utc).strftime("%Y%m%d")
-    count = StockBatch.query.filter(StockBatch.reference.like(f"{prefix}-{today}-%")).count() + 1
-    return f"{prefix}-{today}-{count:04d}"
+    like = f"{prefix}-{today}-%"
+    max_suffix = db.session.query(
+        func.max(cast(func.right(StockBatch.reference, 4), Integer))
+    ).filter(StockBatch.reference.like(like)).scalar()
+    nxt = (max_suffix or 0) + 1
+    return f"{prefix}-{today}-{nxt:04d}"
 
 
 def _next_ref(prefix):
     _lock_ref(prefix)
     today = datetime.now(timezone.utc).strftime("%Y%m%d")
     table = StockAdjustment if prefix == "ADJ" else StockInventory
-    count = table.query.filter(table.reference.like(f"{prefix}-{today}-%")).count() + 1
-    return f"{prefix}-{today}-{count:04d}"
+    like = f"{prefix}-{today}-%"
+    max_suffix = db.session.query(
+        func.max(cast(func.right(table.reference, 4), Integer))
+    ).filter(table.reference.like(like)).scalar()
+    nxt = (max_suffix or 0) + 1
+    return f"{prefix}-{today}-{nxt:04d}"
 
 
 def _insert_movement(batch_id, direction, movement_type, quantity, reference=None, unit_cost=None, notes=None):

@@ -88,3 +88,21 @@ def test_seed_recipes_idempotent(app):
         assert Recipe.query.count() == before
 
 
+def test_seed_creates_demo_production_order(app):
+    with app.app_context():
+        from app.models.production import ProductionOrder, ProductionOrderStatus
+        order = ProductionOrder.query.filter_by(reference="OF-SEED-200").first()
+        assert order is not None
+        assert order.qty_prevue == 200
+        assert order.status == ProductionOrderStatus.BROUILLON
+        assert order.work_center_id is not None
+
+
+def test_seed_production_idempotent(app):
+    with app.app_context():
+        from app.models.production import ProductionOrder
+        before = ProductionOrder.query.count()
+        ensure_base_data()
+        assert ProductionOrder.query.count() == before
+
+

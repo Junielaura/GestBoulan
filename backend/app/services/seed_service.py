@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.models.purchasing import Supplier
+from app.models.production import ProductionOrder, ProductionOrderStatus, WorkCenter
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.models.recipe import Recipe, RecipeIngredient, RecipeVersion, RecipeVersionStatus
 from app.models.security import Permission, Role, RoleCode, User
@@ -108,7 +109,9 @@ def ensure_base_data():
     _seed_reference_data()
     _seed_suppliers()
     stock_service.ensure_default_location()
+    _seed_work_centers()
     _seed_recipes()
+    _seed_production()
 
     db.session.commit()
 
@@ -165,6 +168,16 @@ def _seed_suppliers():
             ))
 
 
+def _seed_work_centers():
+    demo_centers = [
+        ("WC-CUISSON-01", "Atelier de cuisson", 8),
+        ("WC-FOURNITURE-01", "Atelier de fourniture", 8),
+    ]
+    for code, label, capacity in demo_centers:
+        if not WorkCenter.query.filter_by(code=code).first():
+            db.session.add(WorkCenter(code=code, label=label, capacity_hours_per_day=capacity))
+
+
 def _seed_recipes():
     demo_recipes = [
         {
@@ -212,6 +225,31 @@ def _seed_recipes():
             ))
         recipe.versions.append(version)
         db.session.add(recipe)
+
+
+def _seed_production():
+    """Seed OF démo « Pain classique × 200 » (brouillon, exécution laissée au manuel)."""
+    recipe = Recipe.query.filter_by(code="R-PAIN-001").first()
+    wc = WorkCenter.query.filter_by(code="WC-CUISSON-01").first()
+    if not recipe or not wc:
+        return
+    if ProductionOrder.query.filter_by(reference="OF-SEED-200").first():
+        return
+    from datetime import date, timedelta
+    version = recipe.current_version()
+    if version is None:
+        return
+    order = ProductionOrder(
+        reference="OF-SEED-200",
+        product_id=recipe.product_id,
+        recipe_version_id=version.id,
+        work_center_id=wc.id,
+        qty_prevue=200,
+        date_planifiee=date.today() + timedelta(days=1),
+        status=ProductionOrderStatus.BROUILLON,
+        notes="OF de démonstration (jalon 6)",
+    )
+    db.session.add(order)
 
 
 def _role_name(role_code):

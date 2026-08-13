@@ -154,3 +154,31 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 
 ### Intégration production (jalon 6)
 - L'OF fige `recipe_version_id` au moment de la création (immutabilité historique) ; la consommation reprend `compute_requirements`.
+
+## Production / MRP (jalon 6)
+
+### Modèles (`models/production.py`)
+- `WorkCenter` (atelier/ligne, capacité heures/jour, statut actif/inactif/maintenance)
+- `ProductionOrder` (OF : référence `OF-YYYYMMDD-XXXX`, produit fini, recette figée, quantités, rendement, temps, opérateurs, statut)
+- `ProductionConsumption` (matière consommée + lot FEFO), `ProductionOutput` (lot produit créé), `ProductionLoss` (pertes), `ProductionSchedule` (planification), `ProductionOrderItem` (lignes multi-produits)
+
+### Cycle de vie OF
+`BROUILLON → PLANIFIÉ → VALIDÉ → PRÉPARATION → EN_PRODUCTION → CONTRÔLE_QUALITÉ → TERMINÉ → LIBÉRÉ` (+ `ANNULÉ` avant préparation). Gardes 409 sur transitions illégales ; la validation exige la disponibilité des matières (`check_availability`).
+
+### Principe : impact stock réel
+- `consume` → sorties `StockMovement` OUT (FEFO, anti-négatif `FOR UPDATE` via `stock_service`)
+- `produce` → lot produit (`create_batch` avec `product_id`) + entrée `StockMovement` IN
+- Rendement `qty_produite / qty_prevue × 100` et pertes calculés automatiquement
+
+### Service (`services/production_service.py`)
+- `create_production_order` (fige la version `current`), `plan/validate/prepare/start/to_quality/complete/release/cancel`
+- `consume`, `produce`, `add_loss`, `planning(window)`, `alerts(window)` (manque matière, capacité, retard, urgent)
+
+### API (`/api/v1/production`)
+- `/orders` (CRUD + transitions), `/planning`, `/alerts`, `/work-centers`
+- RBAC : `resp_prod` crée/planifie/valide/release, `opérateur` exécute (consume/produce/complete), `magasinier` lecture seule
+
+### Préparation jalons suivants
+- `StockBatch.product_id` + `ProductionOutput.batch_id` → traçabilité (jalon 7)
+- Statut `CONTRÔLE_QUALITÉ` → point d'ancrage qualité (jalon 8)
+- Mouvements valorisés (`cost`) → comptabilité (jalon 11)

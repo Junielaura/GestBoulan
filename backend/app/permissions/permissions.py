@@ -49,6 +49,8 @@ PERMISSION_DEFINITIONS = {
     "production.read": "Voir la production",
     "production.create": "Créer un ordre de fabrication",
     "production.update": "Modifier un ordre de fabrication",
+    "production.plan": "Planifier un ordre de fabrication",
+    "production.validate": "Valider un ordre de fabrication",
     "production.start": "Démarrer une production",
     "production.complete": "Terminer une production",
     "production.cancel": "Annuler une production",
@@ -96,6 +98,7 @@ PERMISSION_DEFINITIONS = {
     "report.read": "Voir les rapports",
     "dashboard.read": "Voir les tableaux de bord",
     "notification.read": "Voir les notifications",
+    "audit.read": "Voir les logs d'audit",
 }
 
 READ_ALL = {
@@ -112,7 +115,8 @@ READ_ALL = {
 ROLE_DEFAULT_PERMISSIONS = {
     "ADMINISTRATEUR": set(PERMISSION_DEFINITIONS.keys()),
     "DIRECTEUR": READ_ALL | {
-        "purchase.validate", "invoice.issue", "quality.block", "accounting.validate",
+        "purchase.validate", "production.plan", "production.validate",
+        "invoice.issue", "quality.block", "accounting.validate",
         "accounting.close_period",
     },
     "RESPONSABLE_PRODUCTION": {
@@ -121,8 +125,8 @@ ROLE_DEFAULT_PERMISSIONS = {
         "product_category.delete",
         "recipe.read", "recipe.create", "recipe.update", "recipe.version",
         "stock.read", "purchase.read", "receipt.read", "production.read",
-        "production.create", "production.update",
-        "production.start", "production.complete", "production.cancel",
+        "production.create", "production.update", "production.plan",
+        "production.validate", "production.start", "production.complete", "production.cancel",
         "quality.read", "quality.create", "quality.update",
         "report.read", "dashboard.read", "notification.read",
     },
@@ -159,6 +163,7 @@ ROLE_DEFAULT_PERMISSIONS = {
     },
     "OPERATEUR": {
         "product.read", "raw_material.read", "recipe.read", "stock.read",
-        "production.read", "quality.read", "notification.read",
+        "production.read", "production.start", "production.complete", "quality.read",
+        "notification.read",
     },
 }

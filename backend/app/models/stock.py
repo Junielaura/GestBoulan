@@ -68,11 +68,18 @@ class StockBatch(db.Model):
     __tablename__ = "stock_batches"
     __table_args__ = (
         db.UniqueConstraint("material_id", "external_reference", name="uq_batch_material_external"),
+        db.UniqueConstraint("product_id", "external_reference", name="uq_batch_product_external"),
+        db.CheckConstraint(
+            "(material_id IS NOT NULL)::int + (product_id IS NOT NULL)::int = 1",
+            name="ck_batch_material_xor_product",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
     reference = db.Column(db.String(40), unique=True, nullable=False, index=True)
-    material_id = db.Column(db.Integer, db.ForeignKey("raw_materials.id"), nullable=False, index=True)
+    material_id = db.Column(db.Integer, db.ForeignKey("raw_materials.id"), nullable=True, index=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=True, index=True)
+    production_order_id = db.Column(db.Integer, db.ForeignKey("production_orders.id"), nullable=True, index=True)
     location_id = db.Column(db.Integer, db.ForeignKey("stock_locations.id"), nullable=False, index=True)
     received_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     expiry_date = db.Column(db.DateTime(timezone=True), nullable=True)
@@ -82,14 +89,23 @@ class StockBatch(db.Model):
     blocked = db.Column(db.Boolean, nullable=True, default=False)
 
     material = db.relationship("RawMaterial", lazy="selectin")
+    product = db.relationship("Product", lazy="selectin")
     location = db.relationship("StockLocation", lazy="selectin")
+    production_order = db.relationship("ProductionOrder", lazy="selectin")
+    supplier = db.relationship("Supplier", lazy="selectin")
     movements = db.relationship("StockMovement", backref="batch", lazy="selectin", cascade="all, delete-orphan")
+
+    @property
+    def is_finished(self):
+        return self.product_id is not None
 
     def to_dict(self):
         return {
             "id": self.id,
             "reference": self.reference,
             "material_id": self.material_id,
+            "product_id": self.product_id,
+            "production_order_id": self.production_order_id,
             "location_id": self.location_id,
             "received_at": self.received_at.isoformat() if self.received_at else None,
             "expiry_date": self.expiry_date.isoformat() if self.expiry_date else None,
@@ -97,6 +113,7 @@ class StockBatch(db.Model):
             "external_reference": self.external_reference,
             "is_active": self.is_active,
             "blocked": self.blocked,
+            "is_finished": self.is_finished,
         }
 
 
