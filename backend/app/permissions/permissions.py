@@ -59,6 +59,8 @@ PERMISSION_DEFINITIONS = {
     "quality.create": "Créer un contrôle qualité",
     "quality.update": "Mettre à jour un contrôle qualité",
     "quality.block": "Bloquer/libérer un lot",
+    # Traçabilité
+    "traceability.read": "Voir la traçabilité des lots",
     # Ventes
     "sales.read": "Voir les commandes clients",
     "sales.create": "Créer une commande client",
@@ -105,6 +107,7 @@ READ_ALL = {
     "user.read", "role.read", "product.read", "raw_material.read", "supplier.read",
     "customer.read", "stock.read", "recipe.read", "purchase.read", "receipt.read",
     "production.read", "quality.read", "sales.read", "delivery.read", "invoice.read",
+    "traceability.read",
     "payment.read", "expense.read", "accounting.read", "report.read", "dashboard.read",
     "notification.read", "audit.read",
     "unit.read", "unit.create", "unit.update", "unit.delete",
@@ -127,7 +130,7 @@ ROLE_DEFAULT_PERMISSIONS = {
         "stock.read", "purchase.read", "receipt.read", "production.read",
         "production.create", "production.update", "production.plan",
         "production.validate", "production.start", "production.complete", "production.cancel",
-        "quality.read", "quality.create", "quality.update",
+        "quality.read", "quality.create", "quality.update", "traceability.read",
         "report.read", "dashboard.read", "notification.read",
     },
     "MAGASINIER": {
@@ -141,11 +144,12 @@ ROLE_DEFAULT_PERMISSIONS = {
         "stock.location",
         "purchase.read", "purchase.create", "purchase.update",
         "receipt.read", "receipt.create",
-        "production.read", "dashboard.read", "notification.read",
+        "production.read", "traceability.read", "dashboard.read", "notification.read",
     },
     "RESPONSABLE_QUALITE": {
         "product.read", "raw_material.read", "stock.read", "production.read",
         "quality.read", "quality.create", "quality.update", "quality.block",
+        "traceability.read",
         "report.read", "dashboard.read", "notification.read",
     },
     "COMMERCIAL": {

@@ -8,6 +8,7 @@ from app.routes.recipes import build_recipes_blueprint
 from app.routes.roles import bp as roles_bp
 from app.routes.production import build_production_blueprint
 from app.routes.stock import build_stock_blueprint
+from app.routes.traceability import build_traceability_blueprint
 from app.routes.users import bp as users_bp
 
 api_v1 = Blueprint("api_v1", __name__, url_prefix="/api/v1")
@@ -24,4 +25,5 @@ def register_blueprints(app):
     api_v1.register_blueprint(build_stock_blueprint())
     api_v1.register_blueprint(build_recipes_blueprint())
     api_v1.register_blueprint(build_production_blueprint())
+    api_v1.register_blueprint(build_traceability_blueprint())
     app.register_blueprint(api_v1)

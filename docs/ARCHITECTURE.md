@@ -179,6 +179,25 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 - RBAC : `resp_prod` crée/planifie/valide/release, `opérateur` exécute (consume/produce/complete), `magasinier` lecture seule
 
 ### Préparation jalons suivants
-- `StockBatch.product_id` + `ProductionOutput.batch_id` → traçabilité (jalon 7)
 - Statut `CONTRÔLE_QUALITÉ` → point d'ancrage qualité (jalon 8)
 - Mouvements valorisés (`cost`) → comptabilité (jalon 11)
+- `StockBatch.blocked` + blocage en cascade → contrôle qualité (jalon 8)
+
+## Traçabilité (jalon 07)
+
+### Modèle (`models/stock.py`)
+- `StockBatch.product_id` (jalon 06) + `parent_batch_id` (FK `stock_batches.id`, nullable) → lien lot matière ↔ lot produit.
+- `is_finished` ( produit fini) ; index `ix_stock_batches_blocked`, `ix_stock_batches_parent`, `ix_stock_batches_production_order`.
+
+### Service (`services/traceability_service.py`)
+- `upstream_trace(batch_id, max_depth)` : remonte lot produit → OF → `ProductionConsumption` → lots matières (récursif, multi-niveaux via lots finis intermédiaires).
+- `downstream_trace` / `trace_by_order` : descente lot matière → OF → `ProductionOutput` → lots produits.
+- `impact_of_blocked_batch(batch_id, apply, reason)` : impact en aval ; blocage en cascade (`blocked=True`) en transaction `FOR UPDATE` + `audit()`.
+- Erreurs `BATCH_NOT_FOUND`, `PRODUCTION_ORDER_NOT_FOUND`, `TRACE_DEPTH_EXCEEDED`, `INVALID_BLOCK_REASON`, `BLOCK_NOT_ALLOWED`, `MAX_DEPTH_*`.
+
+### API (`/api/v1/traceability`)
+- `GET /batch/<id>/upstream`, `/downstream`, `/order/<id>`, `GET /batch/<id>/block-impact`, `POST /batch/<id>/block-cascade`.
+- RBAC : `traceability.read` (resp_prod/resp_qualité/mag/OP via `quality.block` pour cascade).
+
+### Intégration
+- Les sorties de production (`produce`) renseignent `ProductionOutput.batch_id`/`product_id`/`production_order_id` (jalon 06) ; le lot produit est relié aux lots matières consommés par les `ProductionConsumption`. Un lot matière bloqué cascade sur ses lots produits dérivés.

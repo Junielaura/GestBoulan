@@ -73,6 +73,7 @@ class StockBatch(db.Model):
             "(material_id IS NOT NULL)::int + (product_id IS NOT NULL)::int = 1",
             name="ck_batch_material_xor_product",
         ),
+        db.Index("ix_stock_batches_blocked", "blocked"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -80,6 +81,7 @@ class StockBatch(db.Model):
     material_id = db.Column(db.Integer, db.ForeignKey("raw_materials.id"), nullable=True, index=True)
     product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=True, index=True)
     production_order_id = db.Column(db.Integer, db.ForeignKey("production_orders.id"), nullable=True, index=True)
+    parent_batch_id = db.Column(db.Integer, db.ForeignKey("stock_batches.id"), nullable=True, index=True)
     location_id = db.Column(db.Integer, db.ForeignKey("stock_locations.id"), nullable=False, index=True)
     received_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     expiry_date = db.Column(db.DateTime(timezone=True), nullable=True)
@@ -93,6 +95,10 @@ class StockBatch(db.Model):
     location = db.relationship("StockLocation", lazy="selectin")
     production_order = db.relationship("ProductionOrder", lazy="selectin")
     supplier = db.relationship("Supplier", lazy="selectin")
+    parent_batch = db.relationship(
+        "StockBatch", remote_side="StockBatch.id",
+        backref="child_batches", foreign_keys="StockBatch.parent_batch_id",
+    )
     movements = db.relationship("StockMovement", backref="batch", lazy="selectin", cascade="all, delete-orphan")
 
     @property
@@ -106,6 +112,7 @@ class StockBatch(db.Model):
             "material_id": self.material_id,
             "product_id": self.product_id,
             "production_order_id": self.production_order_id,
+            "parent_batch_id": self.parent_batch_id,
             "location_id": self.location_id,
             "received_at": self.received_at.isoformat() if self.received_at else None,
             "expiry_date": self.expiry_date.isoformat() if self.expiry_date else None,
