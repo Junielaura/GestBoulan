@@ -41,7 +41,7 @@ def upgrade():
             name="qualitycriterioncategory",
         ), nullable=False),
         sa.Column("criterion_type", sa.Enum(
-            "NUMERIC", "CHOICE", "BOOLEAN", name="qualitycriterontype",
+            "NUMERIC", "CHOICE", "BOOLEAN", name="qualitycriteriontype",
         ), nullable=False),
         sa.Column("value_min", sa.Numeric(14, 3), nullable=True),
         sa.Column("value_max", sa.Numeric(14, 3), nullable=True),
@@ -118,4 +118,4 @@ def downgrade():
     op.execute("DROP TYPE IF EXISTS qualitycontrolstatus")
     op.execute("DROP TYPE IF EXISTS qualitytargettype")
     op.execute("DROP TYPE IF EXISTS qualitycriterioncategory")
-    op.execute("DROP TYPE IF EXISTS qualitycriterontype")
+    op.execute("DROP TYPE IF EXISTS qualitycriteriontype")

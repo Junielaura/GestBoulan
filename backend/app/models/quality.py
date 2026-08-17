@@ -48,7 +48,7 @@ class QualityCriterion(db.Model):
         nullable=False,
     )
     criterion_type = db.Column(
-        db.Enum(QualityCriterionType, name="qualitycriterontype"),
+        db.Enum(QualityCriterionType, name="qualitycriteriontype"),
         nullable=False,
     )
     value_min = db.Column(db.Numeric(14, 3), nullable=True)
