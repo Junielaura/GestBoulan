@@ -41,7 +41,7 @@ def upgrade():
             name="qualitycriterioncategory",
         ), nullable=False),
         sa.Column("criterion_type", sa.Enum(
-            "NUMERIC", "CHOICE", "BOOLEAN", name="qualitycriteriontype",
+            "NUMERIC", "CHOICE", "BOOLEAN", name="qualitycriterontype",
         ), nullable=False),
         sa.Column("value_min", sa.Numeric(14, 3), nullable=True),
         sa.Column("value_max", sa.Numeric(14, 3), nullable=True),
