@@ -1,0 +1,12 @@
+.git
+.history
+*.md
+docs/
+.history/
+node_modules/
+**/__pycache__/
+**/*.pyc
+backend/.venv/
+backend/tests/
+frontend/.next/
+frontend/node_modules/
