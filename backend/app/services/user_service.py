@@ -39,8 +39,8 @@ class UserService:
         )
         user.roles = UserService._resolve_roles(validated.get("role_codes", []))
         db.session.add(user)
-        db.session.commit()
         audit("create", "users", "User", user.id, new_values={"username": user.username})
+        db.session.commit()
         return user
 
     @staticmethod
@@ -57,17 +57,17 @@ class UserService:
             user.full_name = validated["full_name"] or ""
         if "role_codes" in validated:
             user.roles = UserService._resolve_roles(validated["role_codes"])
-        db.session.commit()
         audit("update", "users", "User", user.id, new_values={"username": user.username})
+        db.session.commit()
         return user
 
     @staticmethod
     def set_active(user_id, is_active):
         user = UserService._get_or_404(user_id)
         user.is_active = is_active
-        db.session.commit()
         audit("deactivate" if not is_active else "activate", "users", "User", user.id,
              new_values={"is_active": is_active})
+        db.session.commit()
         return user
 
     @staticmethod

@@ -139,8 +139,8 @@ def create_production_order(data):
         status=ProductionOrderStatus.BROUILLON,
     )
     db.session.add(order)
-    db.session.commit()
     audit("create", "production", "ProductionOrder", order.id, new_values={"reference": order.reference})
+    db.session.commit()
     return order
 
 
@@ -177,8 +177,8 @@ def update_production_order(order_id, data):
     for field in ("work_center_id", "priority", "date_planifiee", "operateurs", "notes"):
         if field in data and data[field] is not None:
             setattr(order, field, data[field])
-    db.session.commit()
     audit("update", "production", "ProductionOrder", order.id, new_values={"reference": order.reference})
+    db.session.commit()
     return order
 
 
@@ -210,8 +210,8 @@ def plan_order(order_id, data=None):
         sched.duree_prevue_min = order.temps_prevu_min
     db.session.add(sched)
     order.status = ProductionOrderStatus.PLANIFIE
-    db.session.commit()
     audit("plan", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -227,8 +227,8 @@ def validate_order(order_id):
             code="INSUFFICIENT_STOCK", details={"shortfall": availability["items"]},
         )
     order.status = ProductionOrderStatus.VALIDE
-    db.session.commit()
     audit("validate", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -236,8 +236,8 @@ def prepare_order(order_id):
     order = _get_order_or_404(order_id)
     _require_status(order, ProductionOrderStatus.VALIDE)
     order.status = ProductionOrderStatus.PREPARATION
-    db.session.commit()
     audit("prepare", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -246,8 +246,8 @@ def start_order(order_id):
     _require_status(order, ProductionOrderStatus.PREPARATION)
     order.status = ProductionOrderStatus.EN_PRODUCTION
     order.started_at = datetime.now(timezone.utc)
-    db.session.commit()
     audit("start", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -260,8 +260,8 @@ def to_quality_order(order_id):
             code="ORDER_NO_OUTPUT",
         )
     order.status = ProductionOrderStatus.CONTROLE_QUALITE
-    db.session.commit()
     audit("to_quality", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -273,8 +273,8 @@ def complete_order(order_id, data=None):
         order.temps_reel_min = Decimal(str(data["temps_reel_min"]))
     order.status = ProductionOrderStatus.TERMINE
     order.completed_at = datetime.now(timezone.utc)
-    db.session.commit()
     audit("complete", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -283,8 +283,8 @@ def release_order(order_id):
     _require_status(order, ProductionOrderStatus.TERMINE)
     order.status = ProductionOrderStatus.LIBERE
     order.released_at = datetime.now(timezone.utc)
-    db.session.commit()
     audit("release", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -297,8 +297,8 @@ def cancel_order(order_id):
         )
     order.status = ProductionOrderStatus.ANNULE
     order.soft_delete()
-    db.session.commit()
     audit("cancel", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
+    db.session.commit()
     return order
 
 
@@ -353,8 +353,8 @@ def consume(order_id, items):
                     code="INSUFFICIENT_STOCK",
                 )
     _recompute(order)
-    db.session.commit()
     audit("consume", "production", "ProductionOrder", order.id, new_values={"items": len(items)})
+    db.session.commit()
     return order
 
 
@@ -390,8 +390,8 @@ def produce(order_id, items):
             qty=qty, qty_rejetee=qty_rejetee,
         ))
     _recompute(order)
-    db.session.commit()
     audit("produce", "production", "ProductionOrder", order.id, new_values={"items": len(items)})
+    db.session.commit()
     return order
 
 
@@ -412,8 +412,8 @@ def add_loss(order_id, data):
     )
     db.session.add(loss)
     _recompute(order)
-    db.session.commit()
     audit("loss", "production", "ProductionOrder", order.id, new_values={"qty": str(qty)})
+    db.session.commit()
     return order
 
 
@@ -507,8 +507,8 @@ def create_work_center(data):
         status=WorkCenterStatus(data.get("status", "actif")),
     )
     db.session.add(wc)
-    db.session.commit()
     audit("create", "production", "WorkCenter", wc.id, new_values={"code": wc.code})
+    db.session.commit()
     return wc
 
 
@@ -533,6 +533,6 @@ def update_work_center(wc_id, data):
         wc.capacity_hours_per_day = Decimal(str(data["capacity_hours_per_day"]))
     if data.get("status") is not None:
         wc.status = WorkCenterStatus(data["status"])
-    db.session.commit()
     audit("update", "production", "WorkCenter", wc.id, new_values={"code": wc.code})
+    db.session.commit()
     return wc

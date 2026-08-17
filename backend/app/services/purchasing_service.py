@@ -46,8 +46,8 @@ def create_supplier(data):
     _guard_unique_supplier(validated.get(SUPPLIER_UNIQUE))
     supplier = Supplier(**validated)
     db.session.add(supplier)
-    db.session.commit()
     audit("create", "suppliers", "Supplier", supplier.id, new_values={"code": supplier.code})
+    db.session.commit()
     return supplier
 
 
@@ -64,8 +64,8 @@ def update_supplier(supplier_id, data):
         supplier.deactivated_at = datetime.now(timezone.utc)
     if "is_active" in validated and validated["is_active"] and supplier.deactivated_at:
         supplier.deactivated_at = None
-    db.session.commit()
     audit("update", "suppliers", "Supplier", supplier.id, new_values={"code": supplier.code})
+    db.session.commit()
     return supplier
 
 
@@ -110,8 +110,8 @@ def create_purchase_order(data):
     po = PurchaseOrder(reference=_next_po_reference(), **validated)
     _attach_items(po, items)
     db.session.add(po)
-    db.session.commit()
     audit("create", "purchase-orders", "PurchaseOrder", po.id, new_values={"reference": po.reference})
+    db.session.commit()
     return po
 
 
@@ -130,8 +130,8 @@ def update_purchase_order(po_id, data):
         setattr(po, key, value)
     if items_raw is not None:
         _replace_items(po, items_raw)
-    db.session.commit()
     audit("update", "purchase-orders", "PurchaseOrder", po.id, new_values={"reference": po.reference})
+    db.session.commit()
     return po
 
 
@@ -140,8 +140,8 @@ def send_purchase_order(po_id):
     _guard_status(po, {PurchaseOrderStatus.DRAFT}, "ORDER_NOT_SENDABLE")
     po.status = PurchaseOrderStatus.SENT
     po.updated_at = datetime.now(timezone.utc)
-    db.session.commit()
     audit("validate", "purchase-orders", "PurchaseOrder", po.id, new_values={"status": po.status.value})
+    db.session.commit()
     return po
 
 
@@ -150,8 +150,8 @@ def cancel_purchase_order(po_id):
     _guard_status(po, {PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.SENT}, "ORDER_NOT_CANCELLABLE")
     po.status = PurchaseOrderStatus.CANCELLED
     po.updated_at = datetime.now(timezone.utc)
-    db.session.commit()
     audit("cancel", "purchase-orders", "PurchaseOrder", po.id, new_values={"status": po.status.value})
+    db.session.commit()
     return po
 
 
@@ -191,8 +191,8 @@ def create_goods_receipt(data):
     db.session.add(receipt)
     _apply_receipt_to_po(po, receipt)
     stock_service.receive_stock_from_receipt_at_create(receipt, po)
-    db.session.commit()
     audit("create", "goods-receipts", "GoodsReceipt", receipt.id, new_values={"reference": receipt.reference})
+    db.session.commit()
     return receipt
 
 

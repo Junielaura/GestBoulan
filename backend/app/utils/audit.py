@@ -25,5 +25,5 @@ def audit(action, module, entity, entity_id=None, old_values=None, new_values=No
         user_agent=request.user_agent.string[:512] if request and request.user_agent else None,
     )
     db.session.add(log)
-    db.session.commit()
+    db.session.flush()
     return log

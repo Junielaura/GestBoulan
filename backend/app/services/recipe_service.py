@@ -205,8 +205,8 @@ def create_recipe(data):
     _attach_ingredients(version, ingredients)
     recipe.versions.append(version)
     db.session.add(recipe)
-    db.session.commit()
     audit("create", "recipes", "Recipe", recipe.id, new_values={"code": recipe.code})
+    db.session.commit()
     return recipe
 
 
@@ -305,8 +305,8 @@ def update_recipe(recipe_id, data):
         db.session.flush()
         _update_version_content(new_version, data, force_replace_ingredients=True)
 
-    db.session.commit()
     audit("update", "recipes", "Recipe", recipe.id, new_values={"code": recipe.code})
+    db.session.commit()
     return recipe
 
 
@@ -325,8 +325,8 @@ def publish_recipe(recipe_id, version_id=None):
         if v.status == _STATUS_CURRENT:
             v.status = _STATUS_ARCHIVED
     version.status = _STATUS_CURRENT
-    db.session.commit()
     audit("publish", "recipes", "RecipeVersion", version.id, new_values={"version": version.version})
+    db.session.commit()
     return recipe
 
 
@@ -357,8 +357,8 @@ def version_recipe(recipe_id, data=None):
     recipe.versions.append(new_version)
     if data:
         _update_version_content(new_version, data)
-    db.session.commit()
     audit("version", "recipes", "RecipeVersion", new_version.id, new_values={"version": new_version.version})
+    db.session.commit()
     return recipe
 
 

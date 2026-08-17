@@ -93,9 +93,9 @@ def create_reference(model, schema, data):
     _validate_fks(model, validated)
     obj = model(**validated)
     db.session.add(obj)
-    db.session.commit()
     entity, module = RESOURCE_BY_MODEL[model.__name__]
     audit("create", module, entity, obj.id, new_values={unique_field: value})
+    db.session.commit()
     return obj
 
 
@@ -114,9 +114,9 @@ def update_reference(model, schema, ref_id, data):
     _validate_fks(model, validated)
     for key, value in validated.items():
         setattr(obj, key, value)
-    db.session.commit()
     entity, module = RESOURCE_BY_MODEL[model.__name__]
     audit("update", module, entity, obj.id, new_values={unique_field: getattr(obj, unique_field)})
+    db.session.commit()
     return obj
 
 
@@ -124,18 +124,18 @@ def soft_delete_reference(model, ref_id):
     obj = _get_or_404(model, ref_id)
     _guard_category_in_use(model, obj)
     obj.soft_delete()
-    db.session.commit()
     entity, module = RESOURCE_BY_MODEL[model.__name__]
     audit("delete", module, entity, obj.id, new_values={"is_active": False})
+    db.session.commit()
     return obj
 
 
 def reactivate_reference(model, ref_id):
     obj = _get_or_404(model, ref_id)
     obj.reactivate()
-    db.session.commit()
     entity, module = RESOURCE_BY_MODEL[model.__name__]
     audit("reactivate", module, entity, obj.id, new_values={"is_active": True})
+    db.session.commit()
     return obj
 
 

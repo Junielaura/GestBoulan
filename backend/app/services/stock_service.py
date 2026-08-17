@@ -110,8 +110,8 @@ def create_batch(material_id=None, location_id=None, expiry_date=None, external_
     db.session.add(batch)
     db.session.flush()
     if commit:
-        db.session.commit()
         audit("create", "stock", "StockBatch", batch.id, new_values={"reference": batch.reference})
+        db.session.commit()
     return batch
 
 
@@ -177,6 +177,12 @@ def _lock_inventory(inventory_id):
 
 def _apply_out_guarded(batch_id, quantity, movement_type, reference=None, notes=None):
     _lock_batch(batch_id)
+    batch = db.session.get(StockBatch, batch_id)
+    if batch is not None and getattr(batch, "blocked", False):
+        raise ConflictError(
+            f"Impossible de consommer le lot {batch_id} : il est bloque.",
+            code="BATCH_BLOCKED",
+        )
     if batch_qty(batch_id) < quantity:
         raise ConflictError(f"Stock insuffisant pour le lot {batch_id}.", code="INSUFFICIENT_STOCK")
     return _insert_movement(batch_id, StockMovementDirection.OUT, movement_type, quantity, reference=reference, notes=notes)
@@ -262,8 +268,8 @@ def adjust_create(data):
             unit_cost=line.get("unit_cost"),
         ))
     db.session.add(adj)
-    db.session.commit()
     audit("create", "stock", "StockAdjustment", adj.id, new_values={"reference": adj.reference})
+    db.session.commit()
     return adj
 
 
@@ -281,8 +287,8 @@ def adjust_validate(adjustment_id):
             _insert_movement(line.batch_id, StockMovementDirection.IN, StockMovementType.ADJUSTMENT, line.quantity, reference=adj.reference, unit_cost=line.unit_cost)
     adj.status = AdjustmentStatus.VALIDATED
     adj.validated_at = datetime.now(timezone.utc)
-    db.session.commit()
     audit("validate", "stock", "StockAdjustment", adj.id, new_values={"status": adj.status.value})
+    db.session.commit()
     return adj
 
 
@@ -306,8 +312,8 @@ def inventory_create(location_id):
     for batch in batches:
         inv.lines.append(StockInventoryLine(batch_id=batch.id, book_quantity=batch_qty(batch.id)))
     db.session.add(inv)
-    db.session.commit()
     audit("create", "stock", "StockInventory", inv.id, new_values={"reference": inv.reference})
+    db.session.commit()
     return inv
 
 
@@ -352,8 +358,8 @@ def inventory_validate(inventory_id):
             _apply_out_guarded(line.batch_id, abs(variance), StockMovementType.INVENTORY, reference=inv.reference)
     inv.status = InventoryStatus.VALIDATED
     inv.validated_by = _current_user_id()
-    db.session.commit()
     audit("validate", "stock", "StockInventory", inv.id, new_values={"status": inv.status.value})
+    db.session.commit()
     return inv
 
 
@@ -365,6 +371,40 @@ def fefo_lots(material_id):
         .all()
     )
     return [(b, batch_qty(b.id)) for b in batches]
+
+
+def block_batch(batch_id, reason=None, user_id=None):
+    """Bloque un lot (utilise par le controle qualite et la tracabilite cascade)."""
+    batch = db.session.get(StockBatch, batch_id)
+    if not batch:
+        raise NotFoundError(f"Lot introuvable : {batch_id}", code="BATCH_NOT_FOUND")
+    if batch.blocked:
+        return batch
+    batch.blocked = True
+    db.session.add(batch)
+    audit(
+        "block", "stock", "StockBatch", batch.id,
+        new_values={"reason": reason, "user_id": user_id},
+    )
+    db.session.commit()
+    return batch
+
+
+def release_batch(batch_id, reason=None, user_id=None):
+    """Libere un lot precedemment bloque."""
+    batch = db.session.get(StockBatch, batch_id)
+    if not batch:
+        raise NotFoundError(f"Lot introuvable : {batch_id}", code="BATCH_NOT_FOUND")
+    if not batch.blocked:
+        return batch
+    batch.blocked = False
+    db.session.add(batch)
+    audit(
+        "release", "stock", "StockBatch", batch.id,
+        new_values={"reason": reason, "user_id": user_id},
+    )
+    db.session.commit()
+    return batch
 
 
 def _current_user_id():

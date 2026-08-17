@@ -100,8 +100,8 @@ def create_criterion(data):
         is_active=data.get("is_active", True),
     )
     db.session.add(crit)
-    db.session.commit()
     audit("create", "quality", "QualityCriterion", crit.id, new_values={"code": crit.code})
+    db.session.commit()
     return crit
 
 
@@ -115,8 +115,8 @@ def update_criterion(criterion_id, data):
     if "criterion_type" in data:
         crit.criterion_type = QualityCriterionType[data["criterion_type"]]
     db.session.add(crit)
-    db.session.commit()
     audit("update", "quality", "QualityCriterion", crit.id)
+    db.session.commit()
     return crit
 
 
@@ -174,8 +174,8 @@ def create_control(data, user_id=None):
         criterion_ids=[c.id for c in criteria],
     )
     db.session.add(ctl)
-    db.session.commit()
     audit("create", "quality", "QualityControl", ctl.id, new_values={"reference": ctl.reference, "user_id": user_id})
+    db.session.commit()
     return ctl
 
 
@@ -206,8 +206,8 @@ def record_result(control_id, data):
             notes=data.get("notes"),
         )
         db.session.add(res)
-    db.session.commit()
     audit("record_result", "quality", "QualityControl", ctl.id, new_values={"criterion_id": criterion.id})
+    db.session.commit()
     return ctl
 
 
@@ -243,9 +243,9 @@ def finalize_control(control_id, user_id=None):
         else:
             stock_service.release_batch(ctl.batch_id, reason=f"QC {ctl.reference} {overall.value}", user_id=user_id)
 
-    db.session.commit()
     audit("finalize", "quality", "QualityControl", ctl.id,
           new_values={"overall": overall.value, "user_id": user_id})
+    db.session.commit()
     return ctl
 
 
