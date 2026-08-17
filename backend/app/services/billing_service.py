@@ -1,0 +1,371 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from app.errors.exceptions import (
+    ConflictError, NotFoundError, ValidationError,
+)
+from app.extensions import db
+from app.models.billing import (
+    Invoice, InvoiceStatus, InvoiceType, PaymentMethod, Payment,
+    CreditNote, InvoiceItem,
+)
+from app.models.reference import Product, Unit
+from app.models.sales import SalesOrder, Delivery, Customer, SalesOrderStatus, DeliveryStatus
+from app.models.purchasing import Supplier
+from app.services import reference_service
+
+
+# -- Invoice Service --
+def list_invoices(page=1, limit=20, search=None, invoice_type=None, status=None):
+    from app.models.billing import Invoice
+    q = Invoice.query
+    if search:
+        q = q.filter(Invoice.reference.ilike(f"%{search}%"))
+    if invoice_type:
+        try:
+            inv_type = InvoiceType(invoice_type)
+        except ValueError:
+            raise ValidationError("Type de facture invalide.", code="INVALID_INVOICE_TYPE")
+        q = q.filter(Invoice.invoice_type == inv_type)
+    if status:
+        try:
+            status_enum = InvoiceStatus(status)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+        q = q.filter(Invoice.status == status_enum)
+    total = q.count()
+    items = [
+        i.to_dict() for i in
+        q.order_by(Invoice.issue_date.desc())
+        .limit(limit).offset((page - 1) * limit).all()
+    ]
+    return {"items": items, "total": total, "page": page, "limit": limit}
+
+
+def get_invoice(invoice_id):
+    from app.models.billing import Invoice
+    i = db.session.get(Invoice, invoice_id)
+    if not i:
+        raise NotFoundError("Facture introuvable.", code="INVOICE_NOT_FOUND")
+    return i
+
+
+def create_invoice(data):
+    from app.models.billing import Invoice, InvoiceStatus, InvoiceType
+
+    invoice_type = data.get("invoice_type")
+    if invoice_type == InvoiceType.CLIENT.value:
+        customer_id = data.get("customer_id")
+        if not customer_id:
+            raise ValidationError("Customer ID requis pour une facture client.", code="VALIDATION_ERROR")
+        customer = db.session.get(Customer, customer_id)
+        if not customer:
+            raise NotFoundError("Client introuvable.", code="CUSTOMER_NOT_FOUND")
+        supplier_id = None
+    else:
+        supplier_id = data.get("supplier_id")
+        customer_id = None
+
+    reference = data.get("reference")
+    if not reference:
+        reference = reference_service.generate_reference("FAC")
+
+    try:
+        status = InvoiceStatus(data.get("status", "brouillon"))
+    except ValueError:
+        status = InvoiceStatus.DRAFT
+
+    invoice = Invoice(
+        reference=reference,
+        invoice_type=invoice_type,
+        customer_id=customer_id,
+        supplier_id=supplier_id,
+        status=status,
+        issue_date=data.get("issue_date"),
+        due_date=data.get("due_date"),
+        discount_amount=data.get("discount_amount", 0),
+        notes=data.get("notes"),
+    )
+
+    db.session.add(invoice)
+    db.session.commit()
+
+    # Handle items if provided
+    items_data = data.get("items") or []
+    for item_data in items_data:
+        description = item_data.get("description", "")
+        quantity = item_data.get("quantity", 0)
+        unit_price = item_data.get("unit_price", 0)
+        discount_percent = item_data.get("discount_percent", 0)
+        unit_total = quantity * unit_price
+
+        item = InvoiceItem(
+            description=description,
+            quantity=quantity,
+            unit_price=unit_price,
+            discount_percent=discount_percent,
+            unit_total=unit_total,
+        )
+        invoice.items.append(item)
+
+    # Recompute totals
+    invoice.subtotal = sum(item.unit_total for item in invoice.items)
+    # Simple tax calculation (20% example, should be configurable)
+    invoice.tax_amount = invoice.subtotal * Decimal("0.20")
+    invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
+
+    db.session.add(invoice)
+    db.session.commit()
+    return invoice
+
+
+def update_invoice(invoice_id, data):
+    from app.models.billing import Invoice
+    invoice = get_invoice(invoice_id)
+    status_raw = data.get("status")
+    if status_raw:
+        try:
+            invoice.status = InvoiceStatus(status_raw)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+    for field in ("discount_amount", "notes"):
+        if field in data:
+            setattr(invoice, field, data[field])
+    # Recompute totals
+    invoice.subtotal = sum(item.unit_total for item in invoice.items)
+    invoice.tax_amount = invoice.subtotal * Decimal("0.20")
+    invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
+    db.session.add(invoice)
+    db.session.commit()
+    return invoice
+
+
+def issue_invoice(invoice_id):
+    from app.models.billing import InvoiceStatus
+    invoice = get_invoice(invoice_id)
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise ValidationError("Seule une facture en brouillon peut etre emissee.", code="INVOICE_NOT_DRAFT")
+    invoice.status = InvoiceStatus.ISSUED
+    invoice.issue_date = datetime.now(timezone.utc)
+    db.session.add(invoice)
+    db.session.commit()
+    return invoice
+
+
+def cancel_invoice(invoice_id):
+    from app.models.billing import InvoiceStatus
+    invoice = get_invoice(invoice_id)
+    if invoice.status in (InvoiceStatus.PAID, InvoiceStatus.ISSUED):
+        raise ValidationError("Impossible d'annuler une facture deja emisee ou payee.", code="INVOICE_ALREADY_ISSUED")
+    invoice.status = InvoiceStatus.CANCELLED
+    invoice.cancelled_at = datetime.now(timezone.utc)
+    db.session.add(invoice)
+    db.session.commit()
+    return invoice
+
+
+def record_payment(invoice_id, data):
+    from app.models.billing import Invoice, Payment, PaymentMethod
+    from app.errors.exceptions import ValidationError
+    
+    invoice = get_invoice(invoice_id)
+    payment_method_id = data.get("payment_method_id")
+    amount = data.get("amount")
+
+    if not payment_method_id:
+        raise ValidationError("Identifiant de methode de paiement requis.", code="VALIDATION_ERROR")
+    if not amount or amount <= 0:
+        raise ValidationError("Montant de paiement requis et superieur a zero.", code="VALIDATION_ERROR")
+
+    payment_method = db.session.get(PaymentMethod, payment_method_id)
+    if not payment_method:
+        raise NotFoundError("Methode de paiement introuvable.", code="PAYMENT_METHOD_NOT_FOUND")
+
+    # Check if amount exceeds remaining due
+    total_paid = sum(p.amount for p in invoice.payments)
+    amount_due = invoice.total_amount - total_paid
+    if amount > amount_due:
+        raise ValidationError(
+            f"Le montant depasse le due restant de {amount_due}.",
+            code="PAYMENT_EXCEEDS_DUE",
+        )
+
+    # Create payment
+    from app.services import reference_service
+    reference = data.get("reference") or reference_service.generate_reference("PAI")
+    payment = Payment(
+        reference=reference,
+        invoice_id=invoice.id,
+        payment_method_id=payment_method_id,
+        amount=amount,
+        payment_date=datetime.now(timezone.utc),
+        transaction_id=data.get("transaction_id"),
+        notes=data.get("notes"),
+    )
+    db.session.add(payment)
+
+    # Update invoice status
+    total_paid_after = total_paid + amount
+    if total_paid_after >= invoice.total_amount and invoice.status != InvoiceStatus.PAID:
+        invoice.status = InvoiceStatus.PAID
+        invoice.payment_date = datetime.now(timezone.utc)
+    elif total_paid_after > 0 and invoice.status != InvoiceStatus.PARTIALLY_PAID:
+        invoice.status = InvoiceStatus.PARTIALLY_PAID
+
+    db.session.add(payment)
+    db.session.commit()
+    return invoice
+
+
+def create_credit_note(invoice_id, data):
+    from app.models.billing import Invoice, CreditNote
+    amount = data.get("amount")
+    reason = data.get("reason", "Avoir sur facture")
+
+    if not amount or amount <= 0:
+        raise ValidationError("Montant de l'avoir requis et superieur a zero.", code="VALIDATION_ERROR")
+
+    # Check if already used by a payment
+    invoice_obj = db.session.get(Invoice, invoice_id)
+    if not invoice_obj:
+        raise NotFoundError("Facture introuvable.", code="INVOICE_NOT_FOUND")
+
+    if amount > invoice_obj.total_amount:
+        raise ValidationError("L'avoir ne peut pas depasser le montant total de la facture.", code="CREDIT_EXCEEDS_TOTAL")
+
+    if invoice_obj.credit_note and invoice_obj.credit_note.used_by_payment_id:
+        raise ValidationError("Cet avoir a deja ete utilise par un paiement.", code="CREDIT_ALREADY_USED")
+
+    credit_note = CreditNote(
+        reference="",  # Will be set by reference_service
+        invoice_id=invoice_id,
+        amount=amount,
+        reason=reason,
+    )
+    # Generate reference
+    from app.services import reference_service
+    credit_note.reference = reference_service.generate_reference("AVO")
+    db.session.add(credit_note)
+    db.session.commit()
+    return credit_note
+
+
+# -- Delivery/Order to Invoice helpers --
+def create_invoice_from_order(order_id):
+    from app.services.sales_service import get_sales_order
+    
+    so = get_sales_order(order_id)
+    if not so:
+        from app.errors.exceptions import NotFoundError
+        raise NotFoundError("Commande client introuvable.", code="SALES_ORDER_NOT_FOUND")
+    
+    if so.status != SalesOrderStatus.SHIPPED:
+        from app.errors.exceptions import ValidationError
+        raise ValidationError("La commande doit etre en statut SHIPPED.", code="ORDER_NOT_SHIPPED")
+    
+    customer = so.customer
+    
+    data = {
+        "invoice_type": InvoiceType.CLIENT.value,
+        "customer_id": customer.id,
+        "reference": reference_service.generate_reference("FAC"),
+        "status": InvoiceStatus.DRAFT.value,
+        "items": [],
+    }
+    
+    # Add order items
+    for item in so.items:
+        data["items"].append({
+            "description": item.product.label if item.product else "Produit",
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+        })
+    
+    return create_invoice(data)
+
+
+def create_invoice_from_delivery(delivery_id):
+    from app.services.sales_service import get_delivery
+    
+    d = get_delivery(delivery_id)
+    if not d:
+        from app.errors.exceptions import NotFoundError
+        raise NotFoundError("Livraison introuvable.", code="DELIVERY_NOT_FOUND")
+    
+    if d.status != DeliveryStatus.COMPLETED:
+        from app.errors.exceptions import ValidationError
+        raise ValidationError("La livraison doit etre terminee.", code="DELIVERY_NOT_COMPLETED")
+    
+    customer = d.customer
+    
+    data = {
+        "invoice_type": InvoiceType.CLIENT.value,
+        "customer_id": customer.id,
+        "reference": reference_service.generate_reference("FAC"),
+        "status": InvoiceStatus.DRAFT.value,
+        "items": [],
+    }
+    
+    # Add delivery items
+    for item in d.items:
+        data["items"].append({
+            "description": f"Livraison - {item.sales_order_item.product.label if item.sales_order_item.product else 'Produit'}",
+            "quantity": item.quantity,
+            "unit_price": 0,
+        })
+    
+    return create_invoice(data)
+
+
+def create_supplier_invoice(supplier_id, data):
+    supplier = db.session.get(Supplier, supplier_id)
+    if not supplier:
+        from app.errors.exceptions import NotFoundError
+        raise NotFoundError("Fournisseur introuvable.", code="SUPPLIER_NOT_FOUND")
+    
+    data = {
+        "invoice_type": InvoiceType.FOURNISSEUR.value,
+        "supplier_id": supplier_id,
+        "reference": reference_service.generate_reference("FACF"),
+        "status": InvoiceStatus.DRAFT.value,
+        "items": data.get("items", []),
+    }
+    
+    return create_invoice(data)
+
+
+def list_overdue(page=1, limit=20, invoice_type=None):
+    from app.models.billing import InvoiceStatus
+    now = datetime.now(timezone.utc)
+    q = Invoice.query.filter(
+        Invoice.status.in_([InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE, InvoiceStatus.PARTIALLY_PAID]),
+        Invoice.due_date.isnot(None),
+        Invoice.due_date < now,
+    )
+    if invoice_type:
+        try:
+            inv_type = InvoiceType(invoice_type)
+        except ValueError:
+            raise ValidationError("Type de facture invalide.", code="INVALID_INVOICE_TYPE")
+        q = q.filter(Invoice.invoice_type == inv_type)
+    total = q.count()
+    items = [
+        i.to_dict() for i in
+        q.order_by(Invoice.due_date.asc())
+        .limit(limit).offset((page - 1) * limit).all()
+    ]
+    return {"items": items, "total": total, "page": page, "limit": limit}
+
+
+def get_invoice_balance(invoice_id):
+    invoice = get_invoice(invoice_id)
+    total_paid = sum(float(p.amount or 0) for p in invoice.payments)
+    total_amount = float(invoice.total_amount or 0)
+    return {
+        "invoice_id": invoice.id,
+        "reference": invoice.reference,
+        "total_amount": total_amount,
+        "total_paid": total_paid,
+        "balance_due": round(total_amount - total_paid, 2),
+        "status": invoice.status.value,
+    }
