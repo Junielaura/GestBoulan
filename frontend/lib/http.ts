@@ -16,6 +16,8 @@ export interface Paginated<T> {
 
 const API_BASE = "/api";
 
+const AUTH_ENDPOINTS = new Set(["/auth/login", "/auth/refresh", "/auth/logout"]);
+
 let isRefreshing = false;
 let pendingQueue: Array<() => void> = [];
 
@@ -76,6 +78,8 @@ export async function apiFetch<T = unknown>(
       let message = `Erreur ${response.status}`;
       if (typeof record.message === "string") {
         message = record.message;
+      } else if (typeof record.msg === "string") {
+        message = record.msg;
       } else if (typeof rawError === "string") {
         message = rawError;
       } else if (rawError && typeof rawError === "object") {
@@ -99,7 +103,7 @@ export async function apiFetch<T = unknown>(
 
   let result = await attempt(getAccessToken());
 
-  if (!result.success && result.status === 401) {
+  if (!result.success && result.status === 401 && !AUTH_ENDPOINTS.has(endpoint)) {
     const refresh = getRefreshToken();
     if (!refresh) {
       clearTokens();
