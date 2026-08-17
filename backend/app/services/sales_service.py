@@ -1,0 +1,392 @@
+from datetime import datetime, timezone
+
+from app.errors.exceptions import (
+    ConflictError, NotFoundError, ValidationError,
+)
+from app.extensions import db
+from app.models.sales import (
+    Customer, SalesOrder, SalesOrderItem, Delivery, DeliveryItem,
+    CustomerType, CustomerStatus, SalesOrderStatus, DeliveryStatus, DeliveryItemCondition,
+)
+from app.models.reference import Product, Unit
+from app.services import reference_service
+
+
+# -- Customer Service --
+def list_customers(page=1, limit=20, search=None, status=None):
+    q = Customer.query
+    if search:
+        q = q.filter(
+            (Customer.name.ilike(f"%{search}%"))
+            | (Customer.code.ilike(f"%{search}%"))
+        )
+    if status:
+        try:
+            status_enum = CustomerStatus(status)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+        q = q.filter(Customer.status == status_enum)
+    total = q.count()
+    items = (
+        q.order_by(Customer.created_at.desc())
+        .limit(limit).offset((page - 1) * limit).all()
+    )
+    return {"items": [c.to_dict() for c in items], "total": total, "page": page, "limit": limit}
+
+
+def get_customer(customer_id):
+    c = db.session.get(Customer, customer_id)
+    if not c:
+        raise NotFoundError("Client introuvable.", code="CUSTOMER_NOT_FOUND")
+    return c
+
+
+def create_customer(data):
+    code = data.get("code", "").strip()
+    if not code:
+        raise ValidationError("Le code client est requis.", code="VALIDATION_ERROR")
+    if Customer.query.filter_by(code=code).first():
+        raise ConflictError("Un client avec ce code existe deja.", code="CUSTOMER_CONFLICT")
+    customer = Customer(
+        code=code,
+        name=data["name"],
+        customer_type=data.get("customer_type", "particulier"),
+        phone=data.get("phone"),
+        email=data.get("email"),
+        address=data.get("address"),
+        city=data.get("city"),
+        payment_terms=data.get("payment_terms", "30 jours"),
+        credit_limit=data.get("credit_limit", 0),
+        status=data.get("status", "actif"),
+    )
+    db.session.add(customer)
+    db.session.commit()
+    return customer
+
+
+def update_customer(customer_id, data):
+    customer = get_customer(customer_id)
+    for field in ("name", "customer_type", "phone", "email", "address", "city",
+                   "payment_terms", "credit_limit", "status"):
+        if field in data:
+            setattr(customer, field, data[field])
+    db.session.add(customer)
+    db.session.commit()
+    return customer
+
+
+def reactivate_customer(customer_id):
+    customer = get_customer(customer_id)
+    customer.status = CustomerStatus.ACTIF
+    customer.deactivated_at = None
+    db.session.add(customer)
+    db.session.commit()
+    return customer
+
+
+# -- Sales Order Service --
+def list_sales_orders(page=1, limit=20, search=None, status=None, customer_id=None):
+    q = SalesOrder.query
+    if search:
+        q = q.filter(SalesOrder.reference.ilike(f"%{search}%"))
+    if status:
+        try:
+            status_enum = SalesOrderStatus(status)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+        q = q.filter(SalesOrder.status == status_enum)
+    if customer_id:
+        q = q.filter(SalesOrder.customer_id == customer_id)
+    total = q.count()
+    items = [
+        o.to_dict() for o in
+        q.order_by(SalesOrder.created_at.desc())
+        .limit(limit).offset((page - 1) * limit).all()
+    ]
+    return {"items": items, "total": total, "page": page, "limit": limit}
+
+
+def get_sales_order(order_id):
+    o = db.session.get(SalesOrder, order_id)
+    if not o:
+        raise NotFoundError("Commande client introuvable.", code="SALES_ORDER_NOT_FOUND")
+    return o
+
+
+def create_sales_order(data):
+    customer_id = data.get("customer_id")
+    customer = db.session.get(Customer, customer_id)
+    if not customer:
+        raise NotFoundError("Client introuvable.", code="CUSTOMER_NOT_FOUND")
+
+    reference = data.get("reference")
+    if not reference:
+        reference = reference_service.generate_reference("SO")
+
+    try:
+        status_enum = SalesOrderStatus(data.get("status", "draft"))
+    except ValueError:
+        status_enum = SalesOrderStatus.DRAFT
+
+    so = SalesOrder(
+        reference=reference,
+        customer_id=customer_id,
+        status=status_enum,
+        notes=data.get("notes"),
+    )
+
+    db.session.add(so)
+    db.session.commit()
+
+    items_data = data.get("items") or []
+    for item_data in items_data:
+        product_id = item_data.get("product_id")
+        product = db.session.get(Product, product_id)
+        if not product:
+            raise NotFoundError(f"Produit {product_id} introuvable.", code="PRODUCT_NOT_FOUND")
+        if not product.is_finished:
+            raise ValidationError("Seules les produits finis peuvent être vendus.", code="PRODUCT_NOT_FINISHED")
+
+        quantity = item_data.get("quantity", 0)
+        unit_price = item_data.get("unit_price", 0)
+        discount_percent = item_data.get("discount_percent", 0)
+
+        item = SalesOrderItem(
+            sales_order_id=so.id,
+            product_id=product_id,
+            quantity=quantity,
+            unit_price=unit_price,
+            discount_percent=discount_percent,
+        )
+        db.session.add(item)
+
+    db.session.commit()
+    return so
+
+
+def update_sales_order(order_id, data):
+    so = get_sales_order(order_id)
+    status_raw = data.get("status")
+    if status_raw:
+        try:
+            so.status = SalesOrderStatus(status_raw)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+    for field in ("notes",):
+        if field in data:
+            setattr(so, field, data[field])
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+def validate_sales_order(order_id):
+    so = get_sales_order(order_id)
+    if so.status != SalesOrderStatus.DRAFT:
+        raise ValidationError("Seule une commande en brouillon peut etre validee.", code="ORDER_NOT_DRAFT")
+    so.status = SalesOrderStatus.VALIDATED
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+def reserve_sales_order(order_id):
+    so = get_sales_order(order_id)
+    if so.status != SalesOrderStatus.VALIDATED:
+        raise ValidationError("Seule une commande validee peut etre reservee.", code="ORDER_NOT_VALIDATED")
+    so.status = SalesOrderStatus.RESERVED
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+def prepare_sales_order(order_id):
+    so = get_sales_order(order_id)
+    if so.status != SalesOrderStatus.RESERVED:
+        raise ValidationError("Seule une commande reservee peut etre prepaaree.", code="ORDER_NOT_RESERVED")
+    so.status = SalesOrderStatus.PREPARING
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+def mark_ready_sales_order(order_id):
+    so = get_sales_order(order_id)
+    if so.status != SalesOrderStatus.PREPARING:
+        raise ValidationError("Seule une commande en preparation peut etre marquee ready.", code="ORDER_NOT_PREPARING")
+    so.status = SalesOrderStatus.READY
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+def ship_sales_order(order_id):
+    so = get_sales_order(order_id)
+    if so.status != SalesOrderStatus.READY:
+        raise ValidationError("Seule une commande ready peut etre expediee.", code="ORDER_NOT_READY")
+    so.status = SalesOrderStatus.SHIPPED
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+def cancel_sales_order(order_id):
+    so = get_sales_order(order_id)
+    if so.status in (SalesOrderStatus.SHIPPED, SalesOrderStatus.DELIVERED):
+        raise ValidationError("Impossible d'annuler une commande deja expediee ou livree.", code="ORDER_ALREADY_SHIPPED")
+    for item in so.items:
+        pass  # TODO: libérer réservations stock
+    so.status = SalesOrderStatus.CANCELLED
+    db.session.add(so)
+    db.session.commit()
+    return so
+
+
+# -- Delivery Service --
+def list_deliveries(page=1, limit=20, search=None, status=None, customer_id=None):
+    q = Delivery.query
+    if search:
+        q = q.filter(
+            (Delivery.reference.ilike(f"%{search}%"))
+            | (Delivery.address.ilike(f"%{search}%"))
+        )
+    if status:
+        try:
+            status_enum = DeliveryStatus(status)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+        q = q.filter(Delivery.status == status_enum)
+    if customer_id:
+        q = q.filter(Delivery.customer_id == customer_id)
+    total = q.count()
+    items = [
+        d.to_dict() for d in
+        q.order_by(Delivery.created_at.desc())
+        .limit(limit).offset((page - 1) * limit).all()
+    ]
+    return {"items": items, "total": total, "page": page, "limit": limit}
+
+
+def get_delivery(delivery_id):
+    d = db.session.get(Delivery, delivery_id)
+    if not d:
+        raise NotFoundError("Livraison introuvable.", code="DELIVERY_NOT_FOUND")
+    return d
+
+
+def list_order_deliveries(order_id):
+    get_sales_order(order_id)
+    items = [
+        d.to_dict() for d in
+        Delivery.query.filter(Delivery.sales_order_id == order_id)
+        .order_by(Delivery.created_at.desc())
+        .all()
+    ]
+    return {"items": items, "total": len(items), "page": 1, "limit": len(items)}
+
+
+def create_delivery(data):
+    customer_id = data.get("customer_id")
+    customer = db.session.get(Customer, customer_id)
+    if not customer:
+        raise NotFoundError("Client introuvable.", code="CUSTOMER_NOT_FOUND")
+
+    sales_order_id = data.get("sales_order_id")
+    if sales_order_id:
+        so = db.session.get(SalesOrder, sales_order_id)
+        if not so:
+            raise NotFoundError("Commande client introuvable.", code="SALES_ORDER_NOT_FOUND")
+        if so.status != SalesOrderStatus.SHIPPED:
+            raise ValidationError("La commande doit etre en statut SHIPPED.", code="ORDER_NOT_SHIPPED")
+
+    reference = data.get("reference")
+    if not reference:
+        reference = reference_service.generate_reference("LIV")
+
+    try:
+        status_enum = DeliveryStatus(data.get("status", "scheduled"))
+    except ValueError:
+        status_enum = DeliveryStatus.SCHEDULED
+
+    d = Delivery(
+        reference=reference,
+        customer_id=customer_id,
+        sales_order_id=sales_order_id if sales_order_id else None,
+        status=status_enum,
+        driver_name=data.get("driver_name"),
+        vehicle_id=data.get("vehicle_id"),
+        delivery_date=data.get("delivery_date"),
+        address=data.get("address"),
+        notes=data.get("notes"),
+    )
+
+    db.session.add(d)
+    db.session.commit()
+
+    items_data = data.get("items") or []
+    for item_data in items_data:
+        so_item_id = item_data.get("sales_order_item_id")
+        if not so_item_id:
+            raise ValidationError("L'identifiant de la ligne de commande est requis.", code="VALIDATION_ERROR")
+
+        quantity = item_data.get("quantity", 0)
+        quantity_delivered = item_data.get("quantity_delivered", 0)
+        lot_reference = item_data.get("lot_reference")
+        condition = item_data.get("condition", "ok")
+
+        item = DeliveryItem(
+            delivery_id=d.id,
+            sales_order_item_id=so_item_id,
+            quantity=quantity,
+            quantity_delivered=quantity_delivered,
+            lot_reference=lot_reference,
+            condition=condition,
+        )
+        db.session.add(item)
+
+    db.session.commit()
+    return d
+
+
+def update_delivery(delivery_id, data):
+    d = get_delivery(delivery_id)
+    status_raw = data.get("status")
+    if status_raw:
+        try:
+            d.status = DeliveryStatus(status_raw)
+        except ValueError:
+            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+    for field in ("driver_name", "vehicle_id", "delivery_date", "address", "notes"):
+        if field in data:
+            setattr(d, field, data[field])
+    db.session.add(d)
+    db.session.commit()
+    return d
+
+
+def prepare_delivery(delivery_id):
+    d = get_delivery(delivery_id)
+    if d.status != DeliveryStatus.SCHEDULED:
+        raise ValidationError("Seule une livraison programmee peut etreprete.", code="DELIVERY_NOT_SCHEDULED")
+    d.status = DeliveryStatus.IN_PROGRESS
+    db.session.add(d)
+    db.session.commit()
+    return d
+
+
+def ship_delivery(delivery_id):
+    d = get_delivery(delivery_id)
+    if d.status != DeliveryStatus.IN_PROGRESS:
+        raise ValidationError("Seule une livraison en cours peut etre expediee.", code="DELIVERY_NOT_IN_PROGRESS")
+    d.status = DeliveryStatus.COMPLETED
+    db.session.add(d)
+    db.session.commit()
+    return d
+
+
+def cancel_delivery(delivery_id):
+    d = get_delivery(delivery_id)
+    d.status = DeliveryStatus.CANCELLED
+    db.session.add(d)
+    db.session.commit()
+    return d
