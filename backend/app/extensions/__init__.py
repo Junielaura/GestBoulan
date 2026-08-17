@@ -1,3 +1,5 @@
+import os
+
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
@@ -11,4 +13,4 @@ migrate = Migrate()
 jwt = JWTManager()
 cors = CORS()
 limiter = Limiter(key_func=get_remote_address)
-redis_client = Redis
+redis_client = Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))

@@ -23,6 +23,20 @@ from app.models.quality import (
     QualityResultStatus,
     QualityTargetType,
 )
+from app.models.accounting import Account, AccountType, FiscalYear, AccountingPeriod, Journal, Tax, TaxRate, CustomerAccount, SupplierAccount, BankAccount, CashRegister, Expense, ExpenseCategory, CostCenter
+from app.models.production import (
+    ProductionConsumption, ProductionLoss, ProductionOrder,
+    ProductionOrderItem, ProductionOrderStatus, ProductionOutput,
+    ProductionSchedule, ProductionScheduleStatus, WorkCenter, WorkCenterStatus,
+)
+from app.models.sales import (
+    Customer, CustomerStatus, CustomerType, Delivery, DeliveryItem,
+    DeliveryItemCondition, DeliveryStatus, SalesOrder, SalesOrderItem, SalesOrderStatus,
+)
+from app.models.billing import (
+    CreditNote, Invoice, InvoiceItem, InvoiceStatus, InvoiceType,
+    Payment, PaymentMethod, PaymentMethodType,
+)
 
 __all__ = [
     "AuditLog", "Notification", "Permission", "RefreshToken", "Role", "RoleCode", "User",
@@ -38,4 +52,14 @@ __all__ = [
     "QualityCriterion", "QualityControl", "QualityResult",
     "QualityResultStatus", "QualityControlStatus",
     "QualityTargetType", "QualityCriterionCategory", "QualityCriterionType",
+    "Account", "AccountType", "FiscalYear", "AccountingPeriod", "Journal", "Tax", "TaxRate",
+    "CustomerAccount", "SupplierAccount", "BankAccount", "CashRegister", "Expense", "ExpenseCategory",
+    "CostCenter",
+    "ProductionConsumption", "ProductionLoss", "ProductionOrder",
+    "ProductionOrderItem", "ProductionOrderStatus", "ProductionOutput",
+    "ProductionSchedule", "ProductionScheduleStatus", "WorkCenter", "WorkCenterStatus",
+    "Customer", "CustomerStatus", "CustomerType", "Delivery", "DeliveryItem",
+    "DeliveryItemCondition", "DeliveryStatus", "SalesOrder", "SalesOrderItem", "SalesOrderStatus",
+    "CreditNote", "Invoice", "InvoiceItem", "InvoiceStatus", "InvoiceType",
+    "Payment", "PaymentMethod", "PaymentMethodType",
 ]
