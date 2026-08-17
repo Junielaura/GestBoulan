@@ -1,8 +1,36 @@
+import pytest
+
+from app.errors.exceptions import ValidationError
+from app.services import sales_service
+
+
 def _auth(client):
     r = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"})
     assert r.status_code == 200
     token = r.get_json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_create_customer_invalid_enum_raises_validation_error(app):
+    with app.app_context():
+        with pytest.raises(ValidationError) as exc_info:
+            sales_service.create_customer({
+                "code": "CLI3", "name": "Client Trois",
+                "customer_type": "bogus", "status": "actif",
+            })
+        assert exc_info.value.code == "INVALID_CUSTOMER_TYPE"
+
+
+def test_create_customer_with_lowercase_enums(client):
+    headers = _auth(client)
+    resp = client.post("/api/v1/sales/customers", headers=headers, json={
+        "code": "CLI2", "name": "Client Deux",
+        "customer_type": "grossiste", "status": "actif",
+    })
+    assert resp.status_code == 201, resp.get_json()
+    body = resp.get_json()
+    assert body["customer_type"] == "grossiste"
+    assert body["status"] == "actif"
 
 
 def test_list_order_deliveries_endpoint(client):

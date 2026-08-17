@@ -47,17 +47,25 @@ def create_customer(data):
         raise ValidationError("Le code client est requis.", code="VALIDATION_ERROR")
     if Customer.query.filter_by(code=code).first():
         raise ConflictError("Un client avec ce code existe deja.", code="CUSTOMER_CONFLICT")
+    try:
+        customer_type_enum = CustomerType(data.get("customer_type", "particulier"))
+    except ValueError:
+        raise ValidationError("Type de client invalide.", code="INVALID_CUSTOMER_TYPE")
+    try:
+        status_enum = CustomerStatus(data.get("status", "actif"))
+    except ValueError:
+        raise ValidationError("Statut client invalide.", code="INVALID_STATUS")
     customer = Customer(
         code=code,
         name=data["name"],
-        customer_type=data.get("customer_type", "particulier"),
+        customer_type=customer_type_enum,
         phone=data.get("phone"),
         email=data.get("email"),
         address=data.get("address"),
         city=data.get("city"),
         payment_terms=data.get("payment_terms", "30 jours"),
         credit_limit=data.get("credit_limit", 0),
-        status=data.get("status", "actif"),
+        status=status_enum,
     )
     db.session.add(customer)
     db.session.commit()
@@ -66,8 +74,18 @@ def create_customer(data):
 
 def update_customer(customer_id, data):
     customer = get_customer(customer_id)
-    for field in ("name", "customer_type", "phone", "email", "address", "city",
-                   "payment_terms", "credit_limit", "status"):
+    if "customer_type" in data:
+        try:
+            customer.customer_type = CustomerType(data["customer_type"])
+        except ValueError:
+            raise ValidationError("Type de client invalide.", code="INVALID_CUSTOMER_TYPE")
+    if "status" in data:
+        try:
+            customer.status = CustomerStatus(data["status"])
+        except ValueError:
+            raise ValidationError("Statut client invalide.", code="INVALID_STATUS")
+    for field in ("name", "phone", "email", "address", "city",
+                   "payment_terms", "credit_limit"):
         if field in data:
             setattr(customer, field, data[field])
     db.session.add(customer)
@@ -332,7 +350,10 @@ def create_delivery(data):
         quantity = item_data.get("quantity", 0)
         quantity_delivered = item_data.get("quantity_delivered", 0)
         lot_reference = item_data.get("lot_reference")
-        condition = item_data.get("condition", "ok")
+        try:
+            condition_enum = DeliveryItemCondition(item_data.get("condition", "ok"))
+        except ValueError:
+            raise ValidationError("Condition de livraison invalide.", code="INVALID_DELIVERY_CONDITION")
 
         item = DeliveryItem(
             delivery_id=d.id,
@@ -340,7 +361,7 @@ def create_delivery(data):
             quantity=quantity,
             quantity_delivered=quantity_delivered,
             lot_reference=lot_reference,
-            condition=condition,
+            condition=condition_enum,
         )
         db.session.add(item)
 
