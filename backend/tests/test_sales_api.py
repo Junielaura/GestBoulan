@@ -51,3 +51,19 @@ def test_list_order_deliveries_endpoint(client):
     resp = client.get(f"/api/v1/sales/orders/{order_id}/deliveries", headers=headers)
     assert resp.status_code == 200
     assert resp.get_json()["items"] == []
+
+
+def test_full_order_status_flow(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "CLI3", "name": "Client Trois"}).get_json()
+    so = client.post("/api/v1/sales/orders", headers=headers,
+                     json={"customer_id": c["id"]}).get_json()
+    order_id = so["id"]
+    assert client.post(f"/api/v1/sales/orders/{order_id}/validate", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/sales/orders/{order_id}/reserve", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/sales/orders/{order_id}/prepare", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/sales/orders/{order_id}/ready", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/sales/orders/{order_id}/ship", headers=headers).status_code == 200
+    final = client.get(f"/api/v1/sales/orders/{order_id}", headers=headers).get_json()
+    assert final["status"] == "shipped"
