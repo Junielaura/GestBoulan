@@ -30,22 +30,29 @@ services:
       retries: 10
     restart: unless-stopped
 
-  backend:
-    build: ./backend
+  app:
+    build: .
     environment:
-      APP_ENV: development
-      SECRET_KEY: ${SECRET_KEY:-dev-secret}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-jwt-secret}
+      APP_ENV: production
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-me}
       DATABASE_URL: postgresql://gestboulan:gestboulan@postgres:5432/gestboulan
       REDIS_URL: redis://redis:6379/0
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: http://localhost:3001
+      BACKEND_URL: http://localhost:5000
     ports:
-      - "5002:5000"
+      - "3001:3001"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    init: true
     restart: unless-stopped
 
 volumes:
