@@ -201,3 +201,133 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 
 ### Intégration
 - Les sorties de production (`produce`) renseignent `ProductionOutput.batch_id`/`product_id`/`production_order_id` (jalon 06) ; le lot produit est relié aux lots matières consommés par les `ProductionConsumption`. Un lot matière bloqué cascade sur ses lots produits dérivés.
+
+## Contrôle Qualité (jalon 08)
+
+### Modèles (`models/quality.py`)
+
+#### Enums
+- `QualityResultStatus` : `CONFORME`, `NON_CONFORME`, `PARTIELLEMENT_CONFORME`
+- `QualityControlStatus` : `DRAFT`, `FINALISED`
+- `QualityTargetType` : `BATCH`, `ORDER`
+- `QualityCriterionCategory` : `APPEARANCE`, `PHYSICAL`, `COMPLIANCE`
+- `QualityCriterionType` : `NUMERIC`, `CHOICE`, `BOOLEAN`
+
+#### Tables
+- `quality_criteria` : code, label, target_type, category, criterion_type, value_min/max, unit, is_active
+- `quality_controls` : reference, target_type, batch_id/order_id (XOR), status, criterion_ids[], overall_status, release_reason
+- `quality_results` : control_id, criterion_id, result, value, notes (UNIQUE control+ criterion)
+
+### Schémas (`schemas/quality.py`)
+- `QualityCriterionCreateSchema`, `QualityCriterionUpdateSchema`
+- `QualityControlCreateSchema` (validation XOR target: batch_id OR order_id)
+- `QualityResultCreateSchema`
+- `QualityControlStatusUpdateSchema`
+
+### Service (`services/quality_service.py`)
+- **Critères** : `list_criteria`, `create_criterion`, `update_criterion`
+- **Contrôles** : `list_controls`, `get_control`, `create_control`, `record_result`, `finalize_control`
+- **Libération** : `release_batch_manual`
+
+### Intégration stock/service
+- `stock_service.block_batch(batch_id, reason, user_id)` : met `blocked=True` + audit
+- `stock_service.release_batch(batch_id, reason, user_id)` : met `blocked=False`
+- `_apply_out_guarded` : lève `CONFLICT 409 BATCH_BLOCKED` si lot bloqué
+- `fefo_lots` : ne retourne que les lots non bloqués
+
+### Workflow qualité
+- Création d'un contrôle avec un ou plusieurs critères
+- Enregistrement des résultats par critère
+- Finalisation : calcul `overall_status` (NON_CONFORME > PARTIELLEMENT_CONFORME > CONFORME)
+- Si NON_CONFORME → blocage lot + cascade tracabilité
+- Si CONFORME/PARTIELLEMENT_CONFORME → libération lot
+
+### API (`/api/v1/quality`)
+- `/criteria` (GET, POST, PUT) — CRUD sur critères
+- `/controls` (GET, POST) — liste et création
+- `/controls/{id}/results` (POST) — enregistrer résultat
+- `/controls/{id}/finalize` (POST) — finaliser et blocage/libération
+- `/controls/{id}/status` (PUT) — changer statut
+- `/batches/{id}/release` (POST) — libération manuelle
+
+### RBAC
+- `RESPONSABLE_QUALITE` : lecture/écriture complète (criterion.*, control.*, batch.release)
+- `DIRECTEUR` / `ADMINISTRATEUR` : tout accès
+- `RESPONSABLE_PRODUCTION` : lecture uniquement (`quality.read`)
+
+### Seed démo
+- `seed_quality_demo()` : crée 8 critères standards (aspect, couleur, odeur, texture, poids, emballage, étiquetage, conformité)
+- `seed_traceability_demo()` : scénario complet OF → lots matière → lot produit fini (jalon 07)
+
+## Frontend (jalon 12)
+
+### Stack Technique
+- **Next.js 16** avec App Router (routage basé sur les fichiers)
+- **TypeScript** strict (type-checking complet)
+- **Tailwind CSS 4** avec configuration custom (variables design tokens)
+- **React 19** + **React DOM 19**
+- **Zustand** pour la gestion d'état globale (store auth, global)
+- **lucide-react** pour les icônes SVG
+- **shadcn/ui** composants UI réutilisables
+- **React Router DOM** pour la navigation client-side
+- **date-fns** pour les formats de date
+- **stonetack** (library utilitaire maison) - utils de formatage, RBAC, storage, API
+
+### Architecture Frontend
+
+#### Layout
+- `app/layout.tsx` : Provider global (Toaster, thème Geist), métadonnées
+- `app/page.tsx` : Page d'accueil (redirection selon auth)
+- `app/auth/login.page.tsx` : Page de connexion `(auth)/login`
+- `components/layout/` : Sidebar, Topbar, Breadcrumbs, NavItem
+- `components/shared/` : DataTable, StatusBadge, FilterBar, ConfirmDialog, KpiCard, Toaster
+
+#### Auth & Sécurité
+- `store/authStore.ts` : Stockage local (login/logout/checkAuth)
+- `lib/auth.ts` : Fonctions d'authentification (login, logout, isAuthenticated)
+- `lib/rbac.ts` : Vérification permissions (15+ permissions, 8 rôles)
+- `services/api/` : Service API (get/post/put/remove, baseQuery avec retry 401)
+- `types/auth.ts` : Types User, LoginResponse, RefreshResponse
+
+#### Routage
+- `(auth)/login` - Page de connexion
+- `/` - Tableau de bord (protégé)
+- `/accounting` - Module comptabilité
+- `/sales` - Module ventes
+- `/stock` - Module stock
+- `/purchases` - Module achats
+- `/production` - Module production
+- `/quality` - Module qualité
+- `/references` - Module référentiels
+- `/billing` - Module facturation
+
+#### Gestion d'état
+- `store/globalState.ts` : État global (isConnected, chargerEnCours, erreur)
+- `store/authStore.ts` : État d'authentification (user, token, isAuthenticated)
+- Pas de Redux - Zustand choisi pour sa simplicité et compatibilité TypeScript
+
+#### Style & Design System
+- **Tokens de design** dans `globals.css` (variables --background, --foreground, etc.)
+- **Composants shadcn/ui** personnalisés (Card, Table, Input, Button, etc.)
+- **Responsive** : desktop-first, compatible tablette
+- **Thème clair/sombre** supporté via classes `dark:` dans Tailwind
+
+#### Tests
+- **Vitest + RTL** : tests unitaires des composants (forms, DataTable, useCan, slices)
+- **Playwright** : scénarios d'auth + 11 CRUD par module + vérification RBAC (403 géré)
+- Coverage minimum 80%
+
+#### API Client
+- `services/api/index.ts` : fonctions get/post/put/remove
+- `services/api/baseQuery.ts` : gestion des requêtes avec retry 401 → refresh → retry
+- `lib/http.ts` : helper fetch générique
+
+#### Documentation
+- `frontend/README.md` - Installation, scripts, configuration
+- Section dans `docs/ARCHITECTURE.md` - Architecture globale
+- Cohérence avec specs/plans jalons 1-11
+
+#### Déploiement
+- `npm run build` → production optimisée
+- Variable `NEXT_PUBLIC_API_URL` pour l'URL de l'API backend
+- Pas de secrets dans le code frontend

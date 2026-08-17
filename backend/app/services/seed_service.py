@@ -6,6 +6,10 @@ from app.models.production import ProductionOrder, ProductionOrderStatus, WorkCe
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.models.recipe import Recipe, RecipeIngredient, RecipeVersion, RecipeVersionStatus
 from app.models.security import Permission, Role, RoleCode, User
+from app.models.quality import (
+    QualityCriterion, QualityCriterionCategory, QualityCriterionType, QualityTargetType,
+)
+from app.models.stock import StockBatch, StockMovement, StockMovementDirection, StockMovementType
 from app.permissions.permissions import PERMISSION_DEFINITIONS, ROLE_DEFAULT_PERMISSIONS
 from app.services import stock_service
 
@@ -233,23 +237,120 @@ def _seed_production():
     wc = WorkCenter.query.filter_by(code="WC-CUISSON-01").first()
     if not recipe or not wc:
         return
-    if ProductionOrder.query.filter_by(reference="OF-SEED-200").first():
+    if not ProductionOrder.query.filter_by(reference="OF-SEED-200").first():
+        from datetime import date, timedelta
+        version = recipe.current_version()
+        if version is None:
+            return
+        order = ProductionOrder(
+            reference="OF-SEED-200",
+            product_id=recipe.product_id,
+            recipe_version_id=version.id,
+            work_center_id=wc.id,
+            qty_prevue=200,
+            date_planifiee=date.today() + timedelta(days=1),
+            status=ProductionOrderStatus.BROUILLON,
+            notes="OF de démonstration (jalon 6)",
+        )
+        db.session.add(order)
+
+
+def _seed_traceability_demo(order, recipe, version):
+    """Crée un parcours traçabilité bout-en-bout (jalon 07) :
+    - Lots matière (farine + levure) en stock via create_batch + movement IN
+    - ProductionConsumption sur l'OF (lots matière)
+    - ProductionOutput : lot produit fini (LOT-PAIN-...) lié à l'OF + product
+    Idempotent : on n'agit que si aucun ProductionOutput n'existe pour l'OF.
+    """
+    from app.models.production import ProductionConsumption, ProductionOutput
+
+    if ProductionOutput.query.filter_by(production_order_id=order.id).count() > 0:
         return
-    from datetime import date, timedelta
-    version = recipe.current_version()
-    if version is None:
-        return
-    order = ProductionOrder(
-        reference="OF-SEED-200",
-        product_id=recipe.product_id,
-        recipe_version_id=version.id,
-        work_center_id=wc.id,
-        qty_prevue=200,
-        date_planifiee=date.today() + timedelta(days=1),
-        status=ProductionOrderStatus.BROUILLON,
-        notes="OF de démonstration (jalon 6)",
-    )
-    db.session.add(order)
+
+    if order.status == ProductionOrderStatus.BROUILLON:
+        order.status = ProductionOrderStatus.EN_PRODUCTION
+
+    raw_materials = {
+        ing.raw_material_id: ing
+        for ing in version.ingredients
+    }
+    material_by_ref = {
+        "M-FAR-001": RawMaterial.query.filter_by(reference="M-FAR-001").first(),
+        "M-LEV-001": RawMaterial.query.filter_by(reference="M-LEV-001").first(),
+        "M-LAI-001": RawMaterial.query.filter_by(reference="M-LAI-001").first(),
+        "M-SUC-001": RawMaterial.query.filter_by(reference="M-SUC-001").first(),
+        "M-SEL-001": RawMaterial.query.filter_by(reference="M-SEL-001").first(),
+    }
+    location_id = stock_service._default_location_id()
+
+    mat_input_batches = {}
+    for ref, mat in material_by_ref.items():
+        if mat is None:
+            continue
+        ext_ref = f"SEED-{ref}"
+        existing = StockBatch.query.filter_by(
+            material_id=mat.id, external_reference=ext_ref,
+        ).first()
+        if existing is None:
+            batch = StockBatch(
+                reference=stock_service._next_batch_ref("LOT", mat.id),
+                material_id=mat.id, location_id=location_id,
+                external_reference=ext_ref,
+            )
+            db.session.add(batch)
+            db.session.flush()
+            db.session.add(StockMovement(
+                batch_id=batch.id, direction=StockMovementDirection.IN,
+                movement_type=StockMovementType.RECEIPT, quantity=Decimal("500"),
+                reference=f"SEED-{ref}",
+            ))
+        else:
+            batch = existing
+        mat_input_batches[mat.id] = batch
+
+    for mat_id, ing in raw_materials.items():
+        batch = mat_input_batches.get(mat_id)
+        if batch is None:
+            continue
+        needed = ing.quantity * order.qty_prevue / version.yield_qty
+        if needed <= 0:
+            continue
+        db.session.add(StockMovement(
+            batch_id=batch.id, direction=StockMovementDirection.OUT,
+            movement_type=StockMovementType.PRODUCTION_CONSUME,
+            quantity=needed, reference=order.reference,
+        ))
+        db.session.add(ProductionConsumption(
+            production_order_id=order.id, raw_material_id=mat_id,
+            batch_id=batch.id, qty=needed,
+        ))
+
+    product = Product.query.filter_by(reference="P-PAIN-001").first()
+    if product is not None:
+        finished_ext = f"SEED-OF-{order.reference}-PROD"
+        existing_finished = StockBatch.query.filter_by(
+            product_id=product.id, external_reference=finished_ext,
+        ).first()
+        if existing_finished is None:
+            finished_batch = StockBatch(
+                reference=stock_service._next_batch_ref("LOT", None),
+                product_id=product.id, production_order_id=order.id,
+                location_id=location_id, external_reference=finished_ext,
+            )
+            db.session.add(finished_batch)
+            db.session.flush()
+        else:
+            finished_batch = existing_finished
+        produced_qty = Decimal(str(order.qty_prevue))
+        db.session.add(StockMovement(
+            batch_id=finished_batch.id, direction=StockMovementDirection.IN,
+            movement_type=StockMovementType.PRODUCTION_OUTPUT,
+            quantity=produced_qty, reference=order.reference,
+        ))
+        db.session.add(ProductionOutput(
+            production_order_id=order.id, product_id=product.id,
+            batch_id=finished_batch.id, qty=produced_qty,
+        ))
 
 
 def _role_name(role_code):
@@ -263,3 +364,72 @@ def _role_name(role_code):
         "COMPTABLE": "Comptable",
         "OPERATEUR": "Opérateur",
     }.get(role_code, role_code)
+
+
+DEMO_QUALITY_CRITERIA = [
+    ("QC-ASP-001", "Aspect visuel", "APPEARANCE", "BOOLEAN", "BATCH", None, None, None),
+    ("QC-COU-001", "Couleur", "APPEARANCE", "CHOICE", "BATCH", None, None, None),
+    ("QC-ODE-001", "Odeur", "APPEARANCE", "BOOLEAN", "BATCH", None, None, None),
+    ("QC-TEX-001", "Texture", "PHYSICAL", "CHOICE", "BATCH", None, None, None),
+    ("QC-POI-001", "Poids unitaire (g)", "PHYSICAL", "NUMERIC", "BATCH", "100", "5000", "g"),
+    ("QC-EMB-001", "Emballage intact", "PHYSICAL", "BOOLEAN", "BATCH", None, None, None),
+    ("QC-ETI-001", "Étiquetage conforme", "COMPLIANCE", "BOOLEAN", "BATCH", None, None, None),
+    ("QC-CON-001", "Conformité réglementaire", "COMPLIANCE", "BOOLEAN", "BATCH", None, None, None),
+]
+
+
+def seed_traceability_demo():
+    """
+    Seed démo traçabilité jalon 07 : crée le parcours complet
+    réception farine/levure → OF exécuté → lot produit fini.
+    À appeler manuellement pour setup de démo.
+    """
+    from app.extensions import db
+
+    recipe = Recipe.query.filter_by(code="R-PAIN-001").first()
+    wc = WorkCenter.query.filter_by(code="WC-CUISSON-01").first()
+    product = Product.query.filter_by(reference="P-PAIN-001").first()
+    if not recipe or not wc or not product:
+        raise RuntimeError("Donnees de demo manquantes (recipe, WC, product)")
+    version = recipe.current_version()
+    if version is None:
+        raise RuntimeError("Version de recette non trouvee")
+
+    if ProductionOrder.query.filter_by(reference="OF-SEED-TRACE-200").first():
+        return
+
+    from datetime import date, timedelta
+    order = ProductionOrder(
+        reference="OF-SEED-TRACE-200",
+        product_id=product.id,
+        recipe_version_id=version.id,
+        work_center_id=wc.id,
+        qty_prevue=200,
+        date_planifiee=date.today() + timedelta(days=1),
+        status=ProductionOrderStatus.EN_PRODUCTION,
+        notes="OF démo traçabilité (jalon 07)",
+    )
+    db.session.add(order)
+    db.session.flush()
+    _seed_traceability_demo(order, recipe, version)
+    db.session.commit()
+
+
+def seed_quality_demo():
+    """Seed démo qualité jalon 08 : crée les 8 critères qualité."""
+    from app.extensions import db
+
+    count = QualityCriterion.query.count()
+    if count > 0:
+        return
+    for code, label, category, ctype, target_type, vmin, vmax, unit in DEMO_QUALITY_CRITERIA:
+        db.session.add(QualityCriterion(
+            code=code, label=label,
+            target_type=QualityTargetType(target_type),
+            category=QualityCriterionCategory[category],
+            criterion_type=QualityCriterionType[ctype],
+            value_min=Decimal(vmin) if vmin else None,
+            value_max=Decimal(vmax) if vmax else None,
+            unit=unit,
+        ))
+    db.session.commit()

@@ -5,12 +5,10 @@
 
 Le lien vers la production (production_order_id) a été déplacé dans la
 migration jalon 06 (d1ea105415d3) car utilisé par ProductionOrder.produce.
-"""
 
 Revision ID: a7f3c9d2e1b4
 Revises: d1ea105415d3
 Create Date: 2026-08-13 10:00:00.000000
-
 """
 from alembic import op
 import sqlalchemy as sa

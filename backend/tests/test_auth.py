@@ -110,3 +110,62 @@ def test_change_password_invalid_returns_422(client, auth_headers):
 def test_auth_required(client):
     resp = client.get("/api/v1/auth/me")
     assert resp.status_code == 401
+
+
+def test_forgot_password_returns_token_for_existing_user(client):
+    resp = client.post("/api/v1/auth/forgot-password", json={"email": "admin@gestboulan.local"})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["message"]
+    assert body.get("reset_token")
+
+
+def test_forgot_password_does_not_reveal_unknown_email(client):
+    resp = client.post("/api/v1/auth/forgot-password", json={"email": "inconnu@gestboulan.local"})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["message"]
+    assert "reset_token" not in body
+
+
+def test_reset_password_flow(client, app):
+    forgot = client.post("/api/v1/auth/forgot-password", json={"email": "admin@gestboulan.local"})
+    token = forgot.get_json()["reset_token"]
+    resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": token, "new_password": "Nouveau!MotDePasse1"},
+    )
+    assert resp.status_code == 200
+    # le token est invalidé après usage
+    again = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": token, "new_password": "Encore!MotDePasse1"},
+    )
+    assert again.status_code == 400
+    assert again.get_json()["error"]["code"] == "INVALID_RESET_TOKEN"
+    # connexion avec le nouveau mot de passe
+    login = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Nouveau!MotDePasse1"})
+    assert login.status_code == 200
+    with app.app_context():
+        user = User.query.filter_by(username="admin").one()
+        user.set_password("Admin@123456")
+        db.session.commit()
+
+
+def test_reset_password_invalid_token(client):
+    resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": "mauvais-token", "new_password": "Nouveau!MotDePasse1"},
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "INVALID_RESET_TOKEN"
+
+
+def test_reset_password_weak_password_returns_422(client):
+    forgot = client.post("/api/v1/auth/forgot-password", json={"email": "admin@gestboulan.local"})
+    token = forgot.get_json()["reset_token"]
+    resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": token, "new_password": "short"},
+    )
+    assert resp.status_code == 422

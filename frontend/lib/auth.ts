@@ -24,7 +24,7 @@ export interface LoginResponse {
  * @returns Objet utilisateur et tokens JWT
  */
 export const login = async (identifier: string, password: string): Promise<LoginResponse> => {
-  const response = await fetch("/api/v1/auth/login", {
+  const response = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ identifier, password }),
@@ -44,7 +44,7 @@ export const login = async (identifier: string, password: string): Promise<Login
  * Déconnecte l'utilisateur
  */
 export const logout = async (): Promise<void> => {
-  await fetch("/api/v1/auth/logout", {
+  await fetch("/api/auth/logout", {
     method: "POST",
     headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
   });

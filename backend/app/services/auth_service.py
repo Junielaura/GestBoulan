@@ -1,8 +1,10 @@
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from flask_jwt_extended import create_access_token, create_refresh_token
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.errors.exceptions import BadRequestError, UnauthorizedError
+from app.errors.exceptions import BadRequestError, UnauthorizedError, ValidationError
 from app.extensions import db
 from app.models.security import RefreshToken, User
 
@@ -75,3 +77,40 @@ class AuthService:
             raise BadRequestError("Mot de passe actuel incorrect.", code="INVALID_CURRENT_PASSWORD")
         user.set_password(new_password)
         db.session.commit()
+
+    @staticmethod
+    def request_password_reset(email):
+        user = User.query.filter_by(email=email).first()
+        # Ne pas révéler si l'email existe ou non (anti-énumération).
+        if not user or not user.is_active:
+            return None
+        token = secrets.token_urlsafe(32)
+        user.reset_token_hash = generate_password_hash(token)
+        user.reset_token_expires_at = datetime.now(timezone.utc) + timedelta(minutes=30)
+        db.session.commit()
+        return token
+
+    @staticmethod
+    def reset_password(token, new_password):
+        if not token:
+            raise ValidationError("Token de réinitialisation requis.", code="MISSING_RESET_TOKEN")
+        # Scanne les utilisateurs ayant un reset token non expiré (rare).
+        users = User.query.filter(User.reset_token_hash.isnot(None)).all()
+        user = None
+        for candidate in users:
+            if (
+                candidate.reset_token_expires_at
+                and candidate.reset_token_expires_at > datetime.now(timezone.utc)
+                and check_password_hash(candidate.reset_token_hash, token)
+            ):
+                user = candidate
+                break
+        if not user:
+            raise BadRequestError(
+                "Token de réinitialisation invalide ou expiré.", code="INVALID_RESET_TOKEN"
+            )
+        user.set_password(new_password)
+        user.reset_token_hash = None
+        user.reset_token_expires_at = None
+        db.session.commit()
+        return user

@@ -1,75 +1,177 @@
-// HTTP client helper for API calls
-// Utilise fetch directement depuis le frontend
+import { clearTokens, getAccessToken, getRefreshToken, hasAccessToken, setTokens } from "@/lib/auth-session";
 
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;
   error?: string;
+  status?: number;
 }
 
-/**
- * Effectue une requête API avec gestion d'erreur et token d'authentification
- */
-export async function apiFetch(
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+const API_BASE = "/api";
+
+let isRefreshing = false;
+let pendingQueue: Array<() => void> = [];
+
+function flushQueue(): void {
+  pendingQueue.forEach((cb) => cb());
+  pendingQueue = [];
+}
+
+export interface ApiOptions extends Omit<RequestInit, "body" | "headers"> {
+  body?: unknown;
+  headers?: HeadersInit;
+}
+
+function unwrapPayload(payload: Record<string, unknown> | unknown[] | null): unknown {
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    const record = payload as Record<string, unknown>;
+    if (Array.isArray(record.items)) {
+      return record.items;
+    }
+    if (record.data !== undefined) {
+      return record.data;
+    }
+  }
+  return payload;
+}
+
+export async function apiFetch<T = unknown>(
   endpoint: string,
-  options: RequestInit = {}
-): Promise<ApiResponse<any>> {
-  const token = typeof window !== "undefined" 
-    ? localStorage.getItem("token") 
-    : null;
+  options: ApiOptions = {}
+): Promise<ApiResponse<T>> {
+  const attempt = async (token: string | null): Promise<ApiResponse<T>> => {
+    const { body, headers: optHeaders, ...rest } = options;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(optHeaders as Record<string, string> | undefined),
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
 
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token && { Authorization: `Bearer ${token}` }),
-    ...options.headers,
+    const init: RequestInit = { ...rest, method: rest.method, headers };
+    if (body !== undefined && body !== null) {
+      init.body = typeof body === "string" ? body : JSON.stringify(body);
+    }
+
+    const response = await fetch(`${API_BASE}${endpoint}`, init);
+
+    let data: Record<string, unknown> | unknown[] | null = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      const record = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+      const rawError = record.error;
+      let message = `Erreur ${response.status}`;
+      if (typeof record.message === "string") {
+        message = record.message;
+      } else if (typeof rawError === "string") {
+        message = rawError;
+      } else if (rawError && typeof rawError === "object") {
+        const errObj = rawError as Record<string, unknown>;
+        if (typeof errObj.message === "string") message = errObj.message;
+        else if (typeof errObj.code === "string") message = errObj.code;
+      }
+      return {
+        success: false,
+        status: response.status,
+        data: unwrapPayload(data) as T,
+        error: message,
+      };
+    }
+
+    return {
+      success: true,
+      data: unwrapPayload(data) as T,
+    };
   };
 
-  const response = await fetch(`/api/v1${endpoint}`, {
-    ...options,
-    headers,
-  });
+  let result = await attempt(getAccessToken());
 
-  const data = await response.json();
+  if (!result.success && result.status === 401) {
+    const refresh = getRefreshToken();
+    if (!refresh) {
+      clearTokens();
+      fireUnauthorized();
+      return result;
+    }
 
-  if (!response.ok) {
-    return {
-      success: false,
-      error: data.message || `Erreur ${response.status}`,
-    };
+    if (!isRefreshing) {
+      isRefreshing = true;
+      const refreshResult = await doRefresh(refresh);
+      isRefreshing = false;
+      flushQueue();
+
+      if (refreshResult) {
+        result = await attempt(getAccessToken());
+      } else {
+        clearTokens();
+        fireUnauthorized();
+      }
+    } else {
+      await new Promise<void>((resolve) => pendingQueue.push(resolve));
+      result = await attempt(getAccessToken());
+    }
   }
 
-  return {
-    success: true,
-    data: data.data || data,
-  };
+  return result;
 }
 
-/**
- * Vérifie si l'utilisateur est authentifié
- */
-export const isAuthenticated = (): boolean => {
-  if (typeof window === "undefined") return false;
-  return !!localStorage.getItem("token");
-};
-
-/**
- * Obtient le token d'authentification
- */
-export const getToken = (): string | null => {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("token");
-};
-
-/**
- * Déconnecte l'utilisateur
- */
-export const logout = async (): Promise<void> => {
-  const token = getToken();
-  if (token) {
-    await fetch("/api/v1/auth/logout", {
+async function doRefresh(refresh: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE}/auth/refresh`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${refresh}`,
+      },
     });
+    if (!response.ok) return false;
+    const data: { access_token?: string } = await response.json();
+    if (!data.access_token) return false;
+    setTokens(data.access_token, refresh);
+    return true;
+  } catch {
+    return false;
   }
-  localStorage.removeItem("token");
+}
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  unauthorizedHandler = handler;
+};
+
+export const fireUnauthorized = (): void => {
+  unauthorizedHandler?.();
+};
+
+export const isAuthenticated = (): boolean => hasAccessToken();
+
+export const logout = async (): Promise<void> => {
+  const refresh = getRefreshToken();
+  try {
+    await fetch(`${API_BASE}/auth/logout`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${refresh ?? ""}`,
+      },
+    });
+  } catch {
+    // ignore network errors on logout
+  }
+  clearTokens();
+  fireUnauthorized();
 };

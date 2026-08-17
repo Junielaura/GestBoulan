@@ -106,3 +106,25 @@ def test_seed_production_idempotent(app):
         assert ProductionOrder.query.count() == before
 
 
+def test_seed_creates_demo_quality_criteria(app):
+    with app.app_context():
+        from app.services.seed_service import seed_quality_demo
+        from app.models.quality import QualityCriterion, QualityTargetType
+        seed_quality_demo()
+        for code in ("QC-ASP-001", "QC-COU-001", "QC-ODE-001", "QC-TEX-001",
+                     "QC-POI-001", "QC-EMB-001", "QC-ETI-001", "QC-CON-001"):
+            crit = QualityCriterion.query.filter_by(code=code).first()
+            assert crit is not None, f"critère {code} manquant"
+            assert crit.target_type == QualityTargetType.BATCH
+
+
+def test_seed_quality_idempotent(app):
+    with app.app_context():
+        from app.services.seed_service import seed_quality_demo
+        from app.models.quality import QualityCriterion
+        seed_quality_demo()
+        before = QualityCriterion.query.count()
+        seed_quality_demo()
+        assert QualityCriterion.query.count() == before
+
+

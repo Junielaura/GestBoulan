@@ -48,6 +48,8 @@ class User(TimestampMixin, db.Model):
     full_name = db.Column(db.String(255), nullable=False, default="", server_default="")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     last_login_at = db.Column(db.DateTime(timezone=True))
+    reset_token_hash = db.Column(db.String(255), nullable=True)
+    reset_token_expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
     roles = db.relationship(
         "Role", secondary=user_roles, backref=db.backref("users", lazy="selectin"), lazy="selectin"
     )
