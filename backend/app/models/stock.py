@@ -4,6 +4,9 @@ from enum import Enum as PyEnum
 from app.extensions import db
 
 
+ENUM_VALUES = lambda cls: [m.value for m in cls]
+
+
 class StockMovementDirection(PyEnum):
     IN = "in"
     OUT = "out"
@@ -133,8 +136,12 @@ class StockMovement(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     batch_id = db.Column(db.Integer, db.ForeignKey("stock_batches.id"), nullable=False, index=True)
-    direction = db.Column(db.Enum(StockMovementDirection), nullable=False)
-    movement_type = db.Column(db.Enum(StockMovementType), nullable=False)
+    direction = db.Column(
+        db.Enum(StockMovementDirection, values_callable=ENUM_VALUES), nullable=False
+    )
+    movement_type = db.Column(
+        db.Enum(StockMovementType, values_callable=ENUM_VALUES), nullable=False
+    )
     quantity = db.Column(db.Numeric(14, 2), nullable=False)
     unit_cost = db.Column(db.Numeric(14, 2), nullable=True)
     reference = db.Column(db.String(80), nullable=True)
@@ -163,7 +170,10 @@ class StockAdjustment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     reference = db.Column(db.String(40), unique=True, nullable=False, index=True)
     reason = db.Column(db.String(255), nullable=False)
-    status = db.Column(db.Enum(AdjustmentStatus), nullable=False, default=AdjustmentStatus.DRAFT)
+    status = db.Column(
+        db.Enum(AdjustmentStatus, values_callable=ENUM_VALUES),
+        nullable=False, default=AdjustmentStatus.DRAFT,
+    )
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     validated_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_by = db.Column(db.Integer, nullable=True)
@@ -188,7 +198,9 @@ class StockAdjustmentLine(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     adjustment_id = db.Column(db.Integer, db.ForeignKey("stock_adjustments.id"), nullable=False, index=True)
     batch_id = db.Column(db.Integer, db.ForeignKey("stock_batches.id"), nullable=False, index=True)
-    direction = db.Column(db.Enum(StockMovementDirection), nullable=False)
+    direction = db.Column(
+        db.Enum(StockMovementDirection, values_callable=ENUM_VALUES), nullable=False
+    )
     quantity = db.Column(db.Numeric(14, 2), nullable=False)
     unit_cost = db.Column(db.Numeric(14, 2), nullable=True)
 
@@ -209,7 +221,10 @@ class StockInventory(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     reference = db.Column(db.String(40), unique=True, nullable=False, index=True)
     location_id = db.Column(db.Integer, db.ForeignKey("stock_locations.id"), nullable=False, index=True)
-    status = db.Column(db.Enum(InventoryStatus), nullable=False, default=InventoryStatus.DRAFT)
+    status = db.Column(
+        db.Enum(InventoryStatus, values_callable=ENUM_VALUES),
+        nullable=False, default=InventoryStatus.DRAFT,
+    )
     counted_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     created_by = db.Column(db.Integer, nullable=True)

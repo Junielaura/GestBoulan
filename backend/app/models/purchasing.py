@@ -7,6 +7,9 @@ from app.models.base import TimestampMixin
 from app.models.reference import Unit
 
 
+ENUM_VALUES = lambda cls: [m.value for m in cls]
+
+
 class PurchaseOrderStatus(PyEnum):
     DRAFT = "draft"
     SENT = "sent"
@@ -75,7 +78,10 @@ class PurchaseOrder(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     reference = db.Column(db.String(40), unique=True, nullable=False, index=True)
     supplier_id = db.Column(db.Integer, db.ForeignKey("suppliers.id"), nullable=False, index=True)
-    status = db.Column(db.Enum(PurchaseOrderStatus), nullable=False, default=PurchaseOrderStatus.DRAFT)
+    status = db.Column(
+        db.Enum(PurchaseOrderStatus, values_callable=ENUM_VALUES),
+        nullable=False, default=PurchaseOrderStatus.DRAFT,
+    )
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     delivered_qty = db.Column(db.Numeric(14, 2), nullable=False, default=0)
