@@ -118,4 +118,4 @@ def downgrade():
     op.execute("DROP TYPE IF EXISTS qualitycontrolstatus")
     op.execute("DROP TYPE IF EXISTS qualitytargettype")
     op.execute("DROP TYPE IF EXISTS qualitycriterioncategory")
-    op.execute("DROP TYPE IF EXISTS qualitycriteriontype")
+    op.execute("DROP TYPE IF EXISTS qualitycriterontype")

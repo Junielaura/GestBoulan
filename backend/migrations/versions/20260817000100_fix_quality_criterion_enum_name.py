@@ -14,8 +14,8 @@ depends_on = None
 
 
 def upgrade():
-    op.execute("ALTER TYPE qualitycriterontype RENAME TO qualitycriteriontype")
+    op.execute("ALTER TYPE IF EXISTS qualitycriterontype RENAME TO qualitycriteriontype")
 
 
 def downgrade():
-    op.execute("ALTER TYPE qualitycriteriontype RENAME TO qualitycriterontype")
+    op.execute("ALTER TYPE IF EXISTS qualitycriteriontype RENAME TO qualitycriterontype")
