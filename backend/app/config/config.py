@@ -47,6 +47,7 @@ class ProductionConfig(BaseConfig):
             raise RuntimeError("SECRET_KEY obligatoire en production")
         if not os.getenv("DATABASE_URL"):
             raise RuntimeError("DATABASE_URL obligatoire en production")
+        SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL")
 
 
 configs = {

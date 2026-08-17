@@ -21,7 +21,7 @@ RUN apt-get update \
 
 # Node runtime pour next start
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates xz-utils \
     && curl -fsSL https://nodejs.org/dist/v20.20.2/node-v20.20.2-linux-x64.tar.xz -o /tmp/node.tar.xz \
     && mkdir -p /opt/node \
     && tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1 \
