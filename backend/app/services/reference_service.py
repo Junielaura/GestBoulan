@@ -1,9 +1,41 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import text
+
 from app.errors.exceptions import ConflictError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.reference import Product, ProductCategory, RawMaterial, RawMaterialCategory, Unit
 from app.utils.audit import audit
+
+_REFERENCE_TABLES = {
+    "SO": "sales_orders",
+    "LIV": "deliveries",
+    "FAC": "invoices",
+    "FACF": "invoices",
+    "PAI": "payments",
+    "AVO": "credit_notes",
+}
+
+_REFERENCE_LOCKS = {"SO": 51, "LIV": 52, "FAC": 53, "FACF": 53, "PAI": 54, "AVO": 55}
+
+
+def generate_reference(prefix):
+    """Génère une référence séquentielle unique : {prefix}-{AAAAMMJJ}-{NNNN}."""
+    table = _REFERENCE_TABLES.get(prefix)
+    if table is None:
+        raise ValidationError(f"Préfixe de référence inconnu : {prefix}", code="UNKNOWN_REFERENCE_PREFIX")
+    db.session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _REFERENCE_LOCKS[prefix]})
+    today = datetime.now(timezone.utc).strftime("%Y%m%d")
+    like = f"{prefix}-{today}-%"
+    max_suffix = db.session.execute(
+        text(
+            f"SELECT MAX(CAST(RIGHT(reference, 4) AS INTEGER)) "
+            f"FROM {table} WHERE reference LIKE :like"
+        ),
+        {"like": like},
+    ).scalar()
+    nxt = (max_suffix or 0) + 1
+    return f"{prefix}-{today}-{nxt:04d}"
 
 UNIQUE_HANDLERS = {
     "Unit": ("code", "DUPLICATE_UNIT"),
