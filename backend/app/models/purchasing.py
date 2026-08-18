@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from enum import Enum as PyEnum
 
 from app.extensions import db
-from app.models.base import TimestampMixin
+from app.models.base import SoftDeleteMixin, TimestampMixin, VersionMixin
 from app.models.reference import Unit
 
 
@@ -23,9 +23,8 @@ class GoodsReceiptStatus(PyEnum):
     COMPLETE = "complete"
 
 
-class Supplier(db.Model):
+class Supplier(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "suppliers"
-
 
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(30), unique=True, nullable=False, index=True)
@@ -33,8 +32,6 @@ class Supplier(db.Model):
     email = db.Column(db.String(255), nullable=True)
     phone = db.Column(db.String(50), nullable=True)
     address = db.Column(db.Text, nullable=True)
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
-    deactivated_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     contacts = db.relationship("SupplierContact", backref="supplier", lazy="selectin", cascade="all, delete-orphan")
 
@@ -48,6 +45,8 @@ class Supplier(db.Model):
             "address": self.address,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
+            "version": self.version,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
 

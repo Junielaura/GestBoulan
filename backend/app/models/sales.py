@@ -3,8 +3,7 @@ import enum
 from datetime import datetime, timezone
 
 from app.extensions import db
-from app.models.base import TimestampMixin
-from app.models.reference import SoftDeleteMixin
+from app.models.base import SoftDeleteMixin, TimestampMixin, VersionMixin
 
 
 class CustomerType(str, enum.Enum):
@@ -48,7 +47,7 @@ class DeliveryItemCondition(str, enum.Enum):
     RETOURNE = "retourne"
 
 
-class Customer(SoftDeleteMixin, TimestampMixin, db.Model):
+class Customer(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "customers"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -73,16 +72,17 @@ class Customer(SoftDeleteMixin, TimestampMixin, db.Model):
             "id": self.id,
             "code": self.code,
             "name": self.name,
-            "customer_type": self.customer_type.value,
+            "customer_type": self.customer_type.value if isinstance(self.customer_type, CustomerType) else self.customer_type,
             "phone": self.phone,
             "email": self.email,
             "address": self.address,
             "city": self.city,
             "payment_terms": self.payment_terms,
             "credit_limit": float(self.credit_limit or 0),
-            "status": self.status.value,
+            "status": self.status.value if isinstance(self.status, CustomerStatus) else self.status,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
+            "version": self.version,
         }
 
 

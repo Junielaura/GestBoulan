@@ -74,6 +74,13 @@ def create_customer(data):
 
 def update_customer(customer_id, data):
     customer = get_customer(customer_id)
+    if "version" in data:
+        incoming_version = data.get("version")
+        if incoming_version and customer.version and int(incoming_version) != customer.version:
+            raise ConflictError(
+                "Cette fiche a été modifiée par un autre utilisateur. Rechargez et réessayez.",
+                code="STALE_VERSION",
+            )
     if "customer_type" in data:
         try:
             customer.customer_type = CustomerType(data["customer_type"])
@@ -88,6 +95,15 @@ def update_customer(customer_id, data):
                    "payment_terms", "credit_limit"):
         if field in data:
             setattr(customer, field, data[field])
+    customer.bump_version()
+    db.session.add(customer)
+    db.session.commit()
+    return customer
+
+
+def soft_delete_customer(customer_id):
+    customer = get_customer(customer_id)
+    customer.soft_delete()
     db.session.add(customer)
     db.session.commit()
     return customer

@@ -74,6 +74,18 @@ def build_suppliers_blueprint():
         obj = purchasing_service.update_supplier(supplier_id, request.get_json(silent=True) or {})
         return jsonify(obj.to_dict()), 200
 
+    @bp.delete("/<int:supplier_id>", endpoint="delete")
+    @require_permission("supplier.delete")
+    def _delete(supplier_id):
+        obj = purchasing_service.soft_delete_supplier(supplier_id)
+        return jsonify(obj.to_dict()), 200
+
+    @bp.post("/<int:supplier_id>/reactivate", endpoint="reactivate")
+    @require_permission("supplier.update")
+    def _reactivate(supplier_id):
+        obj = purchasing_service.reactivate_supplier(supplier_id)
+        return jsonify(obj.to_dict()), 200
+
     return bp
 
 

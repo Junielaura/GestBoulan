@@ -67,9 +67,15 @@ def build_sales_blueprint():
         return jsonify(result.to_dict()), 200
 
     @bp.post("/customers/<int:customer_id>/reactivate", endpoint="reactivate_customer")
-    @require_permission("customer.reactivate")
+    @require_permission("customer.update")
     def _reactivate_customer(customer_id):
         result = sales_service.reactivate_customer(customer_id)
+        return jsonify(result.to_dict()), 200
+
+    @bp.delete("/customers/<int:customer_id>", endpoint="delete_customer")
+    @require_permission("customer.delete")
+    def _delete_customer(customer_id):
+        result = sales_service.soft_delete_customer(customer_id)
         return jsonify(result.to_dict()), 200
 
     # --- Sales Orders ---

@@ -56,15 +56,40 @@ def update_supplier(supplier_id, data):
     validated = SupplierUpdateSchema().load(data)
     if SUPPLIER_UNIQUE in validated and validated[SUPPLIER_UNIQUE] != supplier.code:
         _guard_unique_supplier(validated[SUPPLIER_UNIQUE], exclude_id=supplier.id)
+    if "version" in validated:
+        incoming_version = validated.get("version")
+        if incoming_version and supplier.version and int(incoming_version) != supplier.version:
+            raise ConflictError(
+                "Cette fiche a été modifiée par un autre utilisateur. Rechargez et réessayez.",
+                code="STALE_VERSION",
+            )
     if "is_active" not in validated and not supplier.is_active:
         raise ValidationError("Un fournisseur désactivé ne peut être modifié.", code="SUPPLIER_DISABLED")
     for key, value in validated.items():
-        setattr(supplier, key, value)
+        if key not in ("version",):
+            setattr(supplier, key, value)
     if "is_active" in validated and not validated["is_active"]:
         supplier.deactivated_at = datetime.now(timezone.utc)
     if "is_active" in validated and validated["is_active"] and supplier.deactivated_at:
         supplier.deactivated_at = None
+    supplier.bump_version()
     audit("update", "suppliers", "Supplier", supplier.id, new_values={"code": supplier.code})
+    db.session.commit()
+    return supplier
+
+
+def soft_delete_supplier(supplier_id):
+    supplier = get_supplier(supplier_id)
+    supplier.soft_delete()
+    audit("delete", "suppliers", "Supplier", supplier.id, new_values={"code": supplier.code})
+    db.session.commit()
+    return supplier
+
+
+def reactivate_supplier(supplier_id):
+    supplier = get_supplier(supplier_id)
+    supplier.reactivate()
+    audit("reactivate", "suppliers", "Supplier", supplier.id)
     db.session.commit()
     return supplier
 

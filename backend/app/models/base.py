@@ -3,6 +3,19 @@ from datetime import datetime, timezone
 from app.extensions import db
 
 
+class SoftDeleteMixin:
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    deactivated_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def soft_delete(self):
+        self.is_active = False
+        self.deactivated_at = datetime.now(timezone.utc)
+
+    def reactivate(self):
+        self.is_active = True
+        self.deactivated_at = None
+
+
 class TimestampMixin:
     created_at = db.Column(
         db.DateTime(timezone=True),
