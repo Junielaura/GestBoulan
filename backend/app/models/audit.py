@@ -20,3 +20,20 @@ class AuditLog(db.Model):
     timestamp = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
     ip_address = db.Column(db.String(64))
     user_agent = db.Column(Text)
+
+    user = db.relationship("User", lazy="selectin")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "username": self.user.username if self.user else None,
+            "action": self.action,
+            "module": self.module,
+            "entity": self.entity,
+            "entity_id": self.entity_id,
+            "old_values": self.old_values,
+            "new_values": self.new_values,
+            "timestamp": self.timestamp.isoformat() if self.timestamp else None,
+            "ip_address": self.ip_address,
+        }

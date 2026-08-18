@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from app.extensions import db
-from app.models.base import TimestampMixin
+from app.models.base import TimestampMixin, VersionMixin
 
 
 class SoftDeleteMixin:
@@ -17,7 +17,7 @@ class SoftDeleteMixin:
         self.deactivated_at = None
 
 
-class Unit(SoftDeleteMixin, TimestampMixin, db.Model):
+class Unit(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "units"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -29,12 +29,13 @@ class Unit(SoftDeleteMixin, TimestampMixin, db.Model):
             "id": self.id,
             "code": self.code,
             "label": self.label,
+            "version": self.version,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
         }
 
 
-class ProductCategory(SoftDeleteMixin, TimestampMixin, db.Model):
+class ProductCategory(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "product_categories"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -48,12 +49,13 @@ class ProductCategory(SoftDeleteMixin, TimestampMixin, db.Model):
             "code": self.code,
             "label": self.label,
             "description": self.description,
+            "version": self.version,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
         }
 
 
-class RawMaterialCategory(SoftDeleteMixin, TimestampMixin, db.Model):
+class RawMaterialCategory(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "raw_material_categories"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -67,12 +69,13 @@ class RawMaterialCategory(SoftDeleteMixin, TimestampMixin, db.Model):
             "code": self.code,
             "label": self.label,
             "description": self.description,
+            "version": self.version,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
         }
 
 
-class Product(SoftDeleteMixin, TimestampMixin, db.Model):
+class Product(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "products"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -103,12 +106,13 @@ class Product(SoftDeleteMixin, TimestampMixin, db.Model):
             "stock_min": float(self.stock_min or 0),
             "stock_alert": float(self.stock_alert or 0),
             "is_finished": self.is_finished,
+            "version": self.version,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
         }
 
 
-class RawMaterial(SoftDeleteMixin, TimestampMixin, db.Model):
+class RawMaterial(SoftDeleteMixin, VersionMixin, TimestampMixin, db.Model):
     __tablename__ = "raw_materials"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -139,6 +143,7 @@ class RawMaterial(SoftDeleteMixin, TimestampMixin, db.Model):
             "stock_min": float(self.stock_min or 0),
             "stock_alert": float(self.stock_alert or 0),
             "is_finished": self.is_finished,
+            "version": self.version,
             "is_active": self.is_active,
             "deactivated_at": self.deactivated_at.isoformat() if self.deactivated_at else None,
         }

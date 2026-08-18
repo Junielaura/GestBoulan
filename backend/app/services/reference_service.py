@@ -101,7 +101,17 @@ def create_reference(model, schema, data):
 
 def update_reference(model, schema, ref_id, data):
     obj = _get_or_404(model, ref_id)
-    validated = schema.load(data)
+    if not hasattr(model, "version"):
+        raise AssertionError(f"{model.__name__} ne supporte pas le versioning")
+    incoming_version = data.get("version")
+    if incoming_version is not None and (obj.version or 1) != int(incoming_version):
+        raise ConflictError(
+            "Cette fiche a été modifiée par un autre utilisateur. Rechargez et réessayez.",
+            code="STALE_VERSION",
+        )
+    payload = dict(data)
+    payload.pop("version", None)
+    validated = schema.load(payload)
     unique_field, dup_code = UNIQUE_HANDLERS[model.__name__]
     if unique_field in validated:
         existing = (
@@ -114,6 +124,7 @@ def update_reference(model, schema, ref_id, data):
     _validate_fks(model, validated)
     for key, value in validated.items():
         setattr(obj, key, value)
+    obj.bump_version()
     entity, module = RESOURCE_BY_MODEL[model.__name__]
     audit("update", module, entity, obj.id, new_values={unique_field: getattr(obj, unique_field)})
     db.session.commit()

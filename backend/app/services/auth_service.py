@@ -16,7 +16,7 @@ class AuthService:
             (User.username == identifier) | (User.email == identifier)
         ).first()
         if not user or not user.check_password(password):
-            raise UnauthorizedError("Identifiants invalides.", code="INVALID_CREDENTIALS")
+            raise UnauthorizedError("Email ou mot de passe invalides.", code="INVALID_CREDENTIALS")
         if not user.is_active:
             raise UnauthorizedError("Compte désactivé. Contactez l'administrateur.", code="ACCOUNT_DISABLED")
         user.last_login_at = datetime.now(timezone.utc)

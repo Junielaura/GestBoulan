@@ -1,5 +1,6 @@
 from flask import Blueprint
 
+from app.routes.audit import bp as audit_bp
 from app.routes.auth import bp as auth_bp
 from app.routes.config_public import bp as config_public_bp
 from app.routes.health import bp as health_bp
@@ -21,7 +22,7 @@ api_v1 = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
 def register_blueprints(app):
     app.register_blueprint(health_bp)
-    for blueprint in (auth_bp, users_bp, roles_bp, config_public_bp):
+    for blueprint in (auth_bp, users_bp, roles_bp, config_public_bp, audit_bp):
         api_v1.register_blueprint(blueprint)
     for bp in make_blueprints().values():
         api_v1.register_blueprint(bp)
