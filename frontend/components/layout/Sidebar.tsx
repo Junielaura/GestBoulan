@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BadgePercent,
+  ChevronDown,
   ChefHat,
   ClipboardList,
   Factory,
@@ -24,16 +25,35 @@ import { useAuth } from "@/store/authStore";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { cn } from "@/lib/utils";
 
+interface SubItemDef {
+  label: string;
+  href: string;
+  permission: string;
+}
+
 interface NavItemDef {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   permission: string;
+  submenu?: SubItemDef[];
 }
 
 const NAV_ITEMS: NavItemDef[] = [
   { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.read" },
-  { label: "Référentiels", href: "/references/products", icon: Package, permission: "product.read" },
+  {
+    label: "Référentiels",
+    href: "/references/products",
+    icon: Package,
+    permission: "product.read",
+    submenu: [
+      { label: "Produits", href: "/references/products", permission: "product.read" },
+      { label: "Matières premières", href: "/references/raw-materials", permission: "raw_material.read" },
+      { label: "Catégories produits", href: "/references/product-categories", permission: "product_category.read" },
+      { label: "Catégories matières", href: "/references/raw-material-categories", permission: "raw_material_category.read" },
+      { label: "Unités", href: "/references/units", permission: "unit.read" },
+    ],
+  },
   { label: "Achats", href: "/purchases", icon: ShoppingCart, permission: "purchase.read" },
   { label: "Stock", href: "/stock", icon: Warehouse, permission: "stock.read" },
   { label: "Recettes", href: "/recipes", icon: ChefHat, permission: "recipe.read" },
@@ -57,6 +77,8 @@ export const Sidebar: React.FC = () => {
     router.push("/auth/login");
   };
 
+  const [openSubmenu, setOpenSubmenu] = React.useState<string | null>(null);
+
   const permissions = user?.permissions || [];
   const filteredNav = NAV_ITEMS.filter((item) => permissions.includes(item.permission));
 
@@ -77,21 +99,58 @@ export const Sidebar: React.FC = () => {
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
-        {filteredNav.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-              isActive(item.href)
-                ? "bg-white/15 text-white"
-                : "text-white/70 hover:bg-white/10 hover:text-white"
-            )}
-          >
-            <item.icon className="h-[18px] w-[18px] shrink-0" />
-            <span>{item.label}</span>
-          </Link>
-        ))}
+        {filteredNav.map((item) => {
+          const sub = item.submenu?.filter((s) => permissions.includes(s.permission));          const hasSub = !!sub?.length;
+          const open = openSubmenu === item.href;
+          return (
+            <div key={item.href}>
+              <Link
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  isActive(item.href) && !hasSub
+                    ? "bg-white/15 text-white"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
+                )}
+                onClick={() => {
+                  if (hasSub) {
+                    setOpenSubmenu(open ? null : item.href);
+                  }
+                }}
+              >
+                <item.icon className="h-[18px] w-[18px] shrink-0" />
+                <span className="flex-1">{item.label}</span>
+                {hasSub && (
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 transition-transform text-white/60",
+                      open && "rotate-180"
+                    )}
+                  />
+                )}
+              </Link>
+              {hasSub && open && (
+                <div className="pl-6 pt-1">
+                  {sub!.map((s) => (
+                    <Link
+                      key={s.href}
+                      href={s.href}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        isActive(s.href)
+                          ? "bg-white/15 text-white"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
+                      )}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                      <span>{s.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       <div className="border-t border-white/10 p-4">

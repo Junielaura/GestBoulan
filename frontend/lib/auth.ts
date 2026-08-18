@@ -32,7 +32,7 @@ export const login = async (identifier: string, password: string): Promise<Login
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData?.error?.message || errorData?.message || "Identifiants invalides");
+    throw new Error(errorData?.error?.message || errorData?.message || "Email ou mot de passe invalides");
   }
 
   const data: LoginResponse = await response.json();

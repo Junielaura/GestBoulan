@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import { ReduxProvider } from "@/components/providers/ReduxProvider";
 
 export const metadata: Metadata = {
   title: "GestBoulan ERP",
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <AuthProvider>
-          {children}
+          <ReduxProvider>
+            {children}
+          </ReduxProvider>
         </AuthProvider>
       </body>
     </html>

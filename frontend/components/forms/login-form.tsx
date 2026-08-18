@@ -23,8 +23,8 @@ import { useLogin } from "@/hooks/use-auth";
 const loginSchema = z.object({
   identifier: z
     .string()
-    .min(1, "Identifiant requis")
-    .max(255, "Identifiant trop long"),
+    .min(1, "Email requis")
+    .max(255, "Email trop long"),
   password: z.string().min(1, "Mot de passe requis"),
 });
 
@@ -76,18 +76,18 @@ export function LoginForm() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          {/* Identifiant field */}
+          {/* Email field */}
           <FormField
             control={form.control}
             name="identifier"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Identifiant</FormLabel>
+                <FormLabel>Email</FormLabel>
                 <FormControl>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      placeholder="Nom d'utilisateur ou email"
+                      placeholder="votre@email.com"
                       autoComplete="username"
                       autoFocus
                       className="h-10 pl-9"

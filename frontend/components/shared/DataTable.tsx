@@ -1,13 +1,25 @@
 import React from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+
+export type DataTableColumnType = "text" | "currency" | "number" | "date" | "status";
 
 export interface DataTableColumn<T> {
   key: string;
   header: string;
+  type?: DataTableColumnType;
   accessor?: (row: T) => React.ReactNode;
   className?: string;
   sortable?: boolean;
+}
+
+export interface DataTableRowAction<T> {
+  label: string;
+  kind?: "default" | "destructive";
+  onClick: (row: T) => void;
+  visible?: (row: T) => boolean;
 }
 
 interface DataTableProps<T> {
@@ -25,6 +37,24 @@ interface DataTableProps<T> {
   onSortChange?: (key: string) => void;
   rowKey?: (row: T) => React.Key;
   onRowClick?: (row: T) => void;
+  rowActions?: DataTableRowAction<T>[];
+}
+
+function formatCell<T>(row: T, col: DataTableColumn<T>): React.ReactNode {
+  if (col.accessor) return col.accessor(row);
+  const raw = (row as Record<string, unknown>)[col.key];
+  switch (col.type) {
+    case "currency":
+      return <span className="font-tabular-nums tabular-nums">{formatCurrency(Number(raw ?? 0))}</span>;
+    case "number":
+      return <span className="tabular-nums">{formatNumber(Number(raw ?? 0))}</span>;
+    case "date":
+      return <span className="whitespace-nowrap">{formatDate(raw as string)}</span>;
+    case "status":
+      return <StatusBadge status={raw as string} />;
+    default:
+      return raw as React.ReactNode;
+  }
 }
 
 export function DataTable<T>({
@@ -42,6 +72,7 @@ export function DataTable<T>({
   onSortChange,
   rowKey,
   onRowClick,
+  rowActions,
 }: DataTableProps<T>) {
   const totalPages = total !== undefined ? Math.max(1, Math.ceil(total / limit)) : 1;
 
@@ -68,6 +99,8 @@ export function DataTable<T>({
       </div>
     );
   }
+
+  const hasActions = !!rowActions?.length;
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -100,6 +133,7 @@ export function DataTable<T>({
                   )}
                 </th>
               ))}
+              {hasActions && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -114,9 +148,14 @@ export function DataTable<T>({
               >
                 {columns.map((col) => (
                   <td key={col.key} className={cn("px-4 py-3", col.className)}>
-                    {col.accessor ? col.accessor(row) : (row as Record<string, unknown>)[col.key] as React.ReactNode}
+                    {formatCell(row, col)}
                   </td>
                 ))}
+                {hasActions && (
+                  <td className="px-4 py-3 text-right">
+                    <RowActionsMenu actions={rowActions!} row={row} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -146,6 +185,60 @@ export function DataTable<T>({
               Suivant <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RowActionsMenu<T>({ actions, row }: { actions: DataTableRowAction<T>[]; row: T }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative inline-block">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        aria-label="Actions"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <MoreVertical className="h-4 w-4" />
+      </button>
+      {open && (
+        <div
+          className="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-lg border border-border bg-card py-1 shadow-lg"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {actions
+            .filter((action) => (action.visible ? action.visible(row) : true))
+            .map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                action.onClick(row);
+              }}
+              className={cn(
+                "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+                action.kind === "destructive" ? "text-destructive" : "text-foreground"
+              )}
+            >
+              {action.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

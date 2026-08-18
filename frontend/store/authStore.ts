@@ -51,7 +51,7 @@ export const useAuth = create<AuthState>()(
           });
 
           if (!res.success || !res.data) {
-            throw new Error(res.error || "Identifiants invalides");
+            throw new Error(res.error || "Email ou mot de passe invalides");
           }
 
           const data = res.data;
