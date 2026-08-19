@@ -76,7 +76,7 @@ def update_customer(customer_id, data):
     customer = get_customer(customer_id)
     if "version" in data:
         incoming_version = data.get("version")
-        if incoming_version and customer.version and int(incoming_version) != customer.version:
+        if incoming_version is not None and int(incoming_version) != (customer.version or 1):
             raise ConflictError(
                 "Cette fiche a été modifiée par un autre utilisateur. Rechargez et réessayez.",
                 code="STALE_VERSION",

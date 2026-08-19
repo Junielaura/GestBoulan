@@ -43,6 +43,7 @@ class CustomerUpdateSchema(Schema):
     payment_terms = fields.String(required=False, validate=validate.Length(max=50))
     credit_limit = fields.Decimal(required=False, as_string=True)
     status = fields.String(required=False, validate=validate.OneOf(["actif", "inactif", "suspendu"]))
+    version = fields.Integer(required=False)
 
 
 class CustomerReactivateSchema(Schema):

@@ -58,7 +58,7 @@ def update_supplier(supplier_id, data):
         _guard_unique_supplier(validated[SUPPLIER_UNIQUE], exclude_id=supplier.id)
     if "version" in validated:
         incoming_version = validated.get("version")
-        if incoming_version and supplier.version and int(incoming_version) != supplier.version:
+        if incoming_version is not None and int(incoming_version) != (supplier.version or 1):
             raise ConflictError(
                 "Cette fiche a été modifiée par un autre utilisateur. Rechargez et réessayez.",
                 code="STALE_VERSION",

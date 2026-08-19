@@ -16,6 +16,7 @@ class SupplierUpdateSchema(Schema):
     phone = fields.String(required=False, allow_none=True, validate=validate.Length(max=50))
     address = fields.String(required=False, allow_none=True)
     is_active = fields.Boolean(required=False)
+    version = fields.Integer(required=False)
 
 
 class SupplierContactSchema(Schema):
