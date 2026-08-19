@@ -67,3 +67,53 @@ def test_full_order_status_flow(client):
     assert client.post(f"/api/v1/sales/orders/{order_id}/ship", headers=headers).status_code == 200
     final = client.get(f"/api/v1/sales/orders/{order_id}", headers=headers).get_json()
     assert final["status"] == "shipped"
+
+
+def test_sales_order_status_not_settable_via_put(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "SM-01", "name": "Client"}).get_json()
+    so = client.post("/api/v1/sales/orders", headers=headers,
+                     json={"customer_id": c["id"]}).get_json()
+    resp = client.put(f"/api/v1/sales/orders/{so['id']}", headers=headers,
+                      json={"status": "validated"})
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "STATUS_NOT_DIRECTLY_SETTABLE"
+
+
+def test_sales_order_not_editable_after_draft(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "SM-02", "name": "Client"}).get_json()
+    so = client.post("/api/v1/sales/orders", headers=headers,
+                     json={"customer_id": c["id"]}).get_json()
+    client.post(f"/api/v1/sales/orders/{so['id']}/validate", headers=headers)
+    resp = client.put(f"/api/v1/sales/orders/{so['id']}", headers=headers,
+                      json={"notes": "modif"})
+    assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "ORDER_NOT_EDITABLE"
+
+
+def test_delivery_cancel_completed_blocked(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "DC-01", "name": "Client"}).get_json()
+    d = client.post("/api/v1/sales/deliveries", headers=headers,
+                    json={"customer_id": c["id"]}).get_json()
+    client.post(f"/api/v1/sales/deliveries/{d['id']}/prepare", headers=headers)
+    client.post(f"/api/v1/sales/deliveries/{d['id']}/ship", headers=headers)
+    resp = client.post(f"/api/v1/sales/deliveries/{d['id']}/cancel", headers=headers)
+    assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "DELIVERY_NOT_CANCELLABLE"
+
+
+def test_delivery_status_not_settable_via_put(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "DM-01", "name": "Client"}).get_json()
+    d = client.post("/api/v1/sales/deliveries", headers=headers,
+                    json={"customer_id": c["id"]}).get_json()
+    resp = client.put(f"/api/v1/sales/deliveries/{d['id']}", headers=headers,
+                      json={"status": "completed"})
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "STATUS_NOT_DIRECTLY_SETTABLE"

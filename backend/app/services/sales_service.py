@@ -200,12 +200,16 @@ def create_sales_order(data):
 
 def update_sales_order(order_id, data):
     so = get_sales_order(order_id)
-    status_raw = data.get("status")
-    if status_raw:
-        try:
-            so.status = SalesOrderStatus(status_raw)
-        except ValueError:
-            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+    if so.status != SalesOrderStatus.DRAFT:
+        raise ConflictError(
+            "Commande modifiable uniquement à l'état brouillon.",
+            code="ORDER_NOT_EDITABLE",
+        )
+    if "status" in data:
+        raise ValidationError(
+            "Le statut d'une commande se modifie via ses transitions dédiées.",
+            code="STATUS_NOT_DIRECTLY_SETTABLE",
+        )
     for field in ("notes",):
         if field in data:
             setattr(so, field, data[field])
@@ -387,12 +391,16 @@ def create_delivery(data):
 
 def update_delivery(delivery_id, data):
     d = get_delivery(delivery_id)
-    status_raw = data.get("status")
-    if status_raw:
-        try:
-            d.status = DeliveryStatus(status_raw)
-        except ValueError:
-            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+    if d.status != DeliveryStatus.SCHEDULED:
+        raise ConflictError(
+            "Livraison modifiable uniquement à l'état programmé.",
+            code="DELIVERY_NOT_EDITABLE",
+        )
+    if "status" in data:
+        raise ValidationError(
+            "Le statut d'une livraison se modifie via ses transitions dédiées.",
+            code="STATUS_NOT_DIRECTLY_SETTABLE",
+        )
     for field in ("driver_name", "vehicle_id", "delivery_date", "address", "notes"):
         if field in data:
             setattr(d, field, data[field])
@@ -423,6 +431,11 @@ def ship_delivery(delivery_id):
 
 def cancel_delivery(delivery_id):
     d = get_delivery(delivery_id)
+    if d.status in (DeliveryStatus.COMPLETED, DeliveryStatus.CANCELLED):
+        raise ConflictError(
+            "Une livraison terminée ou annulée ne peut pas être annulée.",
+            code="DELIVERY_NOT_CANCELLABLE",
+        )
     d.status = DeliveryStatus.CANCELLED
     db.session.add(d)
     db.session.commit()

@@ -2,7 +2,10 @@
 FROM node:20-alpine AS builder-front
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm ci
+# --legacy-peer-deps : le lockfile contient vitest@2.x (exige vite 5) et
+# vite@8 en devDependencies — conflit de peer deps. Le flag permet de
+# construire sans modifier les versions de développement.
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 

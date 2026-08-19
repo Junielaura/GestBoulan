@@ -57,3 +57,32 @@ def test_record_payment_updates_status(client):
     assert resp.status_code == 200, resp.get_json()
     final = client.get(f"/api/v1/billing/invoices/{inv['id']}", headers=headers).get_json()
     assert final["status"] == "payee"
+
+
+def test_invoice_status_not_settable_via_put(client):
+    headers = _auth(client)
+    customer = _make_customer(client, headers, "B004")
+    inv = client.post("/api/v1/billing/invoices", headers=headers, json={
+        "invoice_type": "client",
+        "customer_id": customer["id"],
+        "items": [{"description": "Produit", "quantity": 1, "unit_price": 100}],
+    }).get_json()
+    resp = client.put(f"/api/v1/billing/invoices/{inv['id']}", headers=headers,
+                      json={"status": "payee"})
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "STATUS_NOT_DIRECTLY_SETTABLE"
+
+
+def test_invoice_not_editable_after_issue(client):
+    headers = _auth(client)
+    customer = _make_customer(client, headers, "B005")
+    inv = client.post("/api/v1/billing/invoices", headers=headers, json={
+        "invoice_type": "client",
+        "customer_id": customer["id"],
+        "items": [{"description": "Produit", "quantity": 1, "unit_price": 100}],
+    }).get_json()
+    client.post(f"/api/v1/billing/invoices/{inv['id']}/issue", headers=headers)
+    resp = client.put(f"/api/v1/billing/invoices/{inv['id']}", headers=headers,
+                      json={"notes": "modif"})
+    assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "INVOICE_NOT_EDITABLE"

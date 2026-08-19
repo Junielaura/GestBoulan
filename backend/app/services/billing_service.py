@@ -122,12 +122,16 @@ def create_invoice(data):
 def update_invoice(invoice_id, data):
     from app.models.billing import Invoice
     invoice = get_invoice(invoice_id)
-    status_raw = data.get("status")
-    if status_raw:
-        try:
-            invoice.status = InvoiceStatus(status_raw)
-        except ValueError:
-            raise ValidationError("Statut invalide.", code="INVALID_STATUS")
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise ConflictError(
+            "Facture modifiable uniquement à l'état brouillon.",
+            code="INVOICE_NOT_EDITABLE",
+        )
+    if "status" in data:
+        raise ValidationError(
+            "Le statut d'une facture se modifie via ses transitions dédiées.",
+            code="STATUS_NOT_DIRECTLY_SETTABLE",
+        )
     for field in ("discount_amount", "notes"):
         if field in data:
             setattr(invoice, field, data[field])
