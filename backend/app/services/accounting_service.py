@@ -1,9 +1,12 @@
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
+from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy import func, case
 
 from app.extensions import db
+from app.errors.exceptions import ConflictError, NotFoundError, ValidationError
+from app.utils.audit import audit
 from app.models.accounting import (
     Account, AccountType, FiscalYear, AccountingPeriod, Journal,
     Tax, TaxRate, CustomerAccount, SupplierAccount, BankAccount, CashRegister,
@@ -22,16 +25,25 @@ class AccountingService:
     """Service layer for accounting operations."""
 
     @staticmethod
+    def _load_schema(schema, data):
+        try:
+            return schema.load(data)
+        except MarshmallowValidationError as err:
+            return {"errors": err.messages}, 400
+
+    @staticmethod
     def create_account(data):
         """Create a new account."""
         schema = AccountCreateSchema()
-        errors = schema.validate(data)
-        if errors:
-            return {"errors": errors}, 400
+        loaded = AccountingService._load_schema(schema, data)
+        if isinstance(loaded, tuple):
+            return loaded
 
-        account_data = schema.load(data)
-        account = Account(**account_data)
+        account = Account(**loaded)
         db.session.add(account)
+        db.session.flush()
+        audit("create", "accounting", "Account", account.id,
+              new_values={"code": account.code, "name": account.name})
         db.session.commit()
         return account.to_dict(), 201
 
@@ -55,13 +67,15 @@ class AccountingService:
     def create_fiscal_year(data):
         """Create a new fiscal year."""
         schema = FiscalYearCreateSchema()
-        errors = schema.validate(data)
-        if errors:
-            return {"errors": errors}, 400
+        loaded = AccountingService._load_schema(schema, data)
+        if isinstance(loaded, tuple):
+            return loaded
 
-        fy_data = schema.load(data)
-        fy = FiscalYear(**fy_data)
+        fy = FiscalYear(**loaded)
         db.session.add(fy)
+        db.session.flush()
+        audit("create", "accounting", "FiscalYear", fy.id,
+              new_values={"code": fy.code, "name": fy.name})
         db.session.commit()
         return fy.to_dict(), 201
 
@@ -75,13 +89,15 @@ class AccountingService:
     def create_accounting_period(data):
         """Create a new accounting period."""
         schema = AccountingPeriodCreateSchema()
-        errors = schema.validate(data)
-        if errors:
-            return {"errors": errors}, 400
+        loaded = AccountingService._load_schema(schema, data)
+        if isinstance(loaded, tuple):
+            return loaded
 
-        period_data = schema.load(data)
-        period = AccountingPeriod(**period_data)
+        period = AccountingPeriod(**loaded)
         db.session.add(period)
+        db.session.flush()
+        audit("create", "accounting", "AccountingPeriod", period.id,
+              new_values={"code": period.code, "name": period.name})
         db.session.commit()
         return period.to_dict(), 201
 
@@ -98,7 +114,7 @@ class AccountingService:
 
     @staticmethod
     def validate_period_closure(period_id):
-        """Validate that a period can be closed (no posted entries)."""
+        """Validate that a period can be closed (period exists and is open)."""
         from app.models.accounting import JournalEntry
 
         period = AccountingPeriod.query.get(period_id)
@@ -107,18 +123,6 @@ class AccountingService:
 
         if period.is_closed:
             return {"error": "Period already closed"}, 400
-
-        # Check for posted entries in this period
-        posted_entries = JournalEntry.query.filter(
-            JournalEntry.period_id == period_id,
-            JournalEntry.status == EntryStatus.POSTED,
-        ).first()
-
-        if posted_entries:
-            return {
-                "error": "Cannot close period: posted entries exist",
-                "detail": f"Found {posted_entries.id} posted entry(s)",
-            }, 400
 
         return {"message": "Period can be closed"}, 200
 
@@ -131,8 +135,11 @@ class AccountingService:
             return validation
 
         period = AccountingPeriod.query.get(period_id)
+        old_values = {"is_closed": False, "status": period.status.value if hasattr(period.status, "value") else period.status}
         period.status = PeriodStatus.CLOSED
         period.is_closed = True
+        audit("close_period", "accounting", "AccountingPeriod", period.id,
+              old_values=old_values, new_values={"is_closed": True, "status": "cloturee"})
         db.session.commit()
         return period.to_dict(), 200
 
@@ -140,13 +147,15 @@ class AccountingService:
     def create_journal(data):
         """Create a new journal."""
         schema = JournalCreateSchema()
-        errors = schema.validate(data)
-        if errors:
-            return {"errors": errors}, 400
+        loaded = AccountingService._load_schema(schema, data)
+        if isinstance(loaded, tuple):
+            return loaded
 
-        journal_data = schema.load(data)
-        journal = Journal(**journal_data)
+        journal = Journal(**loaded)
         db.session.add(journal)
+        db.session.flush()
+        audit("create", "accounting", "Journal", journal.id,
+              new_values={"code": journal.code, "name": journal.name})
         db.session.commit()
         return journal.to_dict(), 201
 
@@ -170,13 +179,15 @@ class AccountingService:
     @staticmethod
     def create_tax_rate(data):
         schema = TaxRateCreateSchema()
-        errors = schema.validate(data)
-        if errors:
-            return {"errors": errors}, 400
+        loaded = AccountingService._load_schema(schema, data)
+        if isinstance(loaded, tuple):
+            return loaded
 
-        rate_data = schema.load(data)
-        rate = TaxRate(**rate_data)
+        rate = TaxRate(**loaded)
         db.session.add(rate)
+        db.session.flush()
+        audit("create", "accounting", "TaxRate", rate.id,
+              new_values={"name": rate.name, "rate": str(rate.rate)})
         db.session.commit()
         return rate.to_dict(), 201
 
@@ -318,6 +329,12 @@ class AccountingService:
         if not journal:
             return {"error": "Journal introuvable"}, 404
 
+        if period.is_closed:
+            raise ConflictError(
+                "La période comptable est clôturée : création d'écriture impossible.",
+                code="PERIOD_CLOSED",
+            )
+
         # Create journal entry
         entry = JournalEntry(
             period_id=period_id,
@@ -328,6 +345,9 @@ class AccountingService:
         )
         db.session.add(entry)
         db.session.flush()
+        audit("create", "accounting", "JournalEntry", entry.id,
+              new_values={"period_id": period_id, "journal_id": journal_id,
+                          "description": description})
 
         # Create line items
         for line_data in lines_data:
@@ -382,6 +402,8 @@ class AccountingService:
             }, 400
 
         entry.status = EntryStatus.POSTED
+        audit("post", "accounting", "JournalEntry", entry.id,
+              old_values={"status": "brouillon"}, new_values={"status": "postee"})
         db.session.commit()
         return entry.to_dict(), 200
 
@@ -392,9 +414,41 @@ class AccountingService:
         if not entry:
             return {"error": "Entry not found"}, 404
 
+        if entry.status == EntryStatus.POSTED:
+            raise ConflictError(
+                "Une écriture postée ne peut pas être annulée : effectuez une contre-passation.",
+                code="ENTRY_ALREADY_POSTED",
+            )
+
+        old_status = entry.status.value if hasattr(entry.status, "value") else entry.status
         entry.status = EntryStatus.CANCELLED
+        audit("cancel", "accounting", "JournalEntry", entry.id,
+              old_values={"status": old_status}, new_values={"status": "annulee"})
         db.session.commit()
         return entry.to_dict(), 200
+
+    @staticmethod
+    def get_journal_entries(page=1, limit=20, status=None, period_id=None):
+        """List journal entries, optionally filtered by status or period."""
+        from app.models.accounting import JournalEntry
+
+        query = JournalEntry.query
+        if status:
+            try:
+                status_enum = EntryStatus(status)
+            except ValueError:
+                return {"error": "Statut invalide", "code": "INVALID_STATUS"}, 400
+            query = query.filter(JournalEntry.status == status_enum)
+        if period_id:
+            query = query.filter(JournalEntry.period_id == period_id)
+
+        total = query.count()
+        items = [
+            e.to_dict() for e in
+            query.order_by(JournalEntry.entry_date.desc())
+            .limit(limit).offset((page - 1) * limit).all()
+        ]
+        return {"items": items, "total": total, "page": page, "limit": limit}, 200
 
     @staticmethod
     def get_trial_balance(fiscal_year_id=None, period_id=None):

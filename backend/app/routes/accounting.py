@@ -40,7 +40,7 @@ def build_accounting_blueprint():
     @bp.route("/accounts", methods=["POST"])
     @require_permission("accounting.create")
     def create_account():
-        data = AccountCreateSchema().load(request.get_json(silent=True) or {})
+        data = request.get_json(silent=True) or {}
         account, status = AccountingService.create_account(data)
         return jsonify(account), status
 
@@ -54,7 +54,7 @@ def build_accounting_blueprint():
     @bp.route("/fiscal-years", methods=["POST"])
     @require_permission("accounting.create")
     def create_fiscal_year():
-        data = FiscalYearCreateSchema().load(request.get_json(silent=True) or {})
+        data = request.get_json(silent=True) or {}
         fy, status = AccountingService.create_fiscal_year(data)
         return jsonify(fy), status
 
@@ -69,7 +69,7 @@ def build_accounting_blueprint():
     @bp.route("/accounting-periods", methods=["POST"])
     @require_permission("accounting.create")
     def create_accounting_period():
-        data = AccountingPeriodCreateSchema().load(request.get_json(silent=True) or {})
+        data = request.get_json(silent=True) or {}
         period, status = AccountingService.create_accounting_period(data)
         return jsonify(period), status
 
@@ -90,7 +90,7 @@ def build_accounting_blueprint():
     @bp.route("/journals", methods=["POST"])
     @require_permission("accounting.create")
     def create_journal():
-        data = JournalCreateSchema().load(request.get_json(silent=True) or {})
+        data = request.get_json(silent=True) or {}
         journal, status = AccountingService.create_journal(data)
         return jsonify(journal), status
 
@@ -110,7 +110,7 @@ def build_accounting_blueprint():
     @bp.route("/tax-rates", methods=["POST"])
     @require_permission("accounting.create")
     def create_tax_rate():
-        data = TaxRateCreateSchema().load(request.get_json(silent=True) or {})
+        data = request.get_json(silent=True) or {}
         rate, status = AccountingService.create_tax_rate(data)
         return jsonify(rate), status
 
@@ -213,6 +213,18 @@ def build_accounting_blueprint():
         return jsonify(cc), status
 
     # -- Journal Entry Routes --
+    @bp.route("/journal-entries", methods=["GET"])
+    @require_permission("accounting.read")
+    def list_journal_entries():
+        page = max(1, request.args.get("page", 1, type=int) or 1)
+        limit = min(200, max(1, request.args.get("limit", 20, type=int) or 20))
+        status = request.args.get("status")
+        period_id = request.args.get("period_id", type=int)
+        result, code = AccountingService.get_journal_entries(
+            page=page, limit=limit, status=status, period_id=period_id,
+        )
+        return jsonify(result), code
+
     @bp.route("/journal-entries", methods=["POST"])
     @require_permission("accounting.create")
     def create_journal_entry():
