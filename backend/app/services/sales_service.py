@@ -10,6 +10,7 @@ from app.models.sales import (
 )
 from app.models.reference import Product, Unit
 from app.services import reference_service
+from app.utils.audit import audit
 
 
 # -- Customer Service --
@@ -68,6 +69,10 @@ def create_customer(data):
         status=status_enum,
     )
     db.session.add(customer)
+    db.session.flush()
+    audit("create", "customers", "Customer", customer.id, new_values={
+        "code": customer.code, "name": customer.name,
+    })
     db.session.commit()
     return customer
 
@@ -97,6 +102,8 @@ def update_customer(customer_id, data):
             setattr(customer, field, data[field])
     customer.bump_version()
     db.session.add(customer)
+    audit("update", "customers", "Customer", customer.id,
+          old_values={"name": data.get("name")}, new_values={"name": customer.name})
     db.session.commit()
     return customer
 
@@ -105,6 +112,8 @@ def soft_delete_customer(customer_id):
     customer = get_customer(customer_id)
     customer.soft_delete()
     db.session.add(customer)
+    audit("delete", "customers", "Customer", customer.id,
+          new_values={"is_active": False})
     db.session.commit()
     return customer
 
@@ -114,6 +123,8 @@ def reactivate_customer(customer_id):
     customer.reactivate()
     customer.status = CustomerStatus.ACTIF
     db.session.add(customer)
+    audit("reactivate", "customers", "Customer", customer.id,
+          new_values={"is_active": True, "status": "actif"})
     db.session.commit()
     return customer
 
@@ -170,6 +181,10 @@ def create_sales_order(data):
     )
 
     db.session.add(so)
+    db.session.flush()
+    audit("create", "sales-orders", "SalesOrder", so.id, new_values={
+        "reference": so.reference, "status": so.status.value,
+    })
     db.session.commit()
 
     items_data = data.get("items") or []
@@ -214,6 +229,7 @@ def update_sales_order(order_id, data):
         if field in data:
             setattr(so, field, data[field])
     db.session.add(so)
+    audit("update", "sales-orders", "SalesOrder", so.id, new_values=data)
     db.session.commit()
     return so
 
@@ -224,6 +240,8 @@ def validate_sales_order(order_id):
         raise ValidationError("Seule une commande en brouillon peut etre validee.", code="ORDER_NOT_DRAFT")
     so.status = SalesOrderStatus.VALIDATED
     db.session.add(so)
+    audit("status_change", "sales-orders", "SalesOrder", so.id,
+          old_values={"status": "draft"}, new_values={"status": "validee"})
     db.session.commit()
     return so
 
@@ -232,8 +250,11 @@ def reserve_sales_order(order_id):
     so = get_sales_order(order_id)
     if so.status != SalesOrderStatus.VALIDATED:
         raise ValidationError("Seule une commande validee peut etre reservee.", code="ORDER_NOT_VALIDATED")
+    old_status = so.status.value
     so.status = SalesOrderStatus.RESERVED
     db.session.add(so)
+    audit("status_change", "sales-orders", "SalesOrder", so.id,
+          old_values={"status": old_status}, new_values={"status": "reservee"})
     db.session.commit()
     return so
 
@@ -242,8 +263,11 @@ def prepare_sales_order(order_id):
     so = get_sales_order(order_id)
     if so.status != SalesOrderStatus.RESERVED:
         raise ValidationError("Seule une commande reservee peut etre prepaaree.", code="ORDER_NOT_RESERVED")
+    old_status = so.status.value
     so.status = SalesOrderStatus.PREPARING
     db.session.add(so)
+    audit("status_change", "sales-orders", "SalesOrder", so.id,
+          old_values={"status": old_status}, new_values={"status": "en_preparation"})
     db.session.commit()
     return so
 
@@ -252,8 +276,11 @@ def mark_ready_sales_order(order_id):
     so = get_sales_order(order_id)
     if so.status != SalesOrderStatus.PREPARING:
         raise ValidationError("Seule une commande en preparation peut etre marquee ready.", code="ORDER_NOT_PREPARING")
+    old_status = so.status.value
     so.status = SalesOrderStatus.READY
     db.session.add(so)
+    audit("status_change", "sales-orders", "SalesOrder", so.id,
+          old_values={"status": old_status}, new_values={"status": "prete"})
     db.session.commit()
     return so
 
@@ -262,8 +289,11 @@ def ship_sales_order(order_id):
     so = get_sales_order(order_id)
     if so.status != SalesOrderStatus.READY:
         raise ValidationError("Seule une commande ready peut etre expediee.", code="ORDER_NOT_READY")
+    old_status = so.status.value
     so.status = SalesOrderStatus.SHIPPED
     db.session.add(so)
+    audit("status_change", "sales-orders", "SalesOrder", so.id,
+          old_values={"status": old_status}, new_values={"status": "expediee"})
     db.session.commit()
     return so
 
@@ -272,10 +302,13 @@ def cancel_sales_order(order_id):
     so = get_sales_order(order_id)
     if so.status in (SalesOrderStatus.SHIPPED, SalesOrderStatus.DELIVERED):
         raise ValidationError("Impossible d'annuler une commande deja expediee ou livree.", code="ORDER_ALREADY_SHIPPED")
+    old_status = so.status.value
     for item in so.items:
         pass  # TODO: libérer réservations stock
     so.status = SalesOrderStatus.CANCELLED
     db.session.add(so)
+    audit("status_change", "sales-orders", "SalesOrder", so.id,
+          old_values={"status": old_status}, new_values={"status": "annulee"})
     db.session.commit()
     return so
 
@@ -359,6 +392,10 @@ def create_delivery(data):
     )
 
     db.session.add(d)
+    db.session.flush()
+    audit("create", "deliveries", "Delivery", d.id, new_values={
+        "reference": d.reference, "status": d.status.value,
+    })
     db.session.commit()
 
     items_data = data.get("items") or []
@@ -405,6 +442,7 @@ def update_delivery(delivery_id, data):
         if field in data:
             setattr(d, field, data[field])
     db.session.add(d)
+    audit("update", "deliveries", "Delivery", d.id, new_values=data)
     db.session.commit()
     return d
 
@@ -413,8 +451,11 @@ def prepare_delivery(delivery_id):
     d = get_delivery(delivery_id)
     if d.status != DeliveryStatus.SCHEDULED:
         raise ValidationError("Seule une livraison programmee peut etreprete.", code="DELIVERY_NOT_SCHEDULED")
+    old_status = d.status.value
     d.status = DeliveryStatus.IN_PROGRESS
     db.session.add(d)
+    audit("status_change", "deliveries", "Delivery", d.id,
+          old_values={"status": old_status}, new_values={"status": "en_cours"})
     db.session.commit()
     return d
 
@@ -423,8 +464,11 @@ def ship_delivery(delivery_id):
     d = get_delivery(delivery_id)
     if d.status != DeliveryStatus.IN_PROGRESS:
         raise ValidationError("Seule une livraison en cours peut etre expediee.", code="DELIVERY_NOT_IN_PROGRESS")
+    old_status = d.status.value
     d.status = DeliveryStatus.COMPLETED
     db.session.add(d)
+    audit("status_change", "deliveries", "Delivery", d.id,
+          old_values={"status": old_status}, new_values={"status": "livree"})
     db.session.commit()
     return d
 
@@ -436,7 +480,10 @@ def cancel_delivery(delivery_id):
             "Une livraison terminée ou annulée ne peut pas être annulée.",
             code="DELIVERY_NOT_CANCELLABLE",
         )
+    old_status = d.status.value
     d.status = DeliveryStatus.CANCELLED
     db.session.add(d)
+    audit("status_change", "deliveries", "Delivery", d.id,
+          old_values={"status": old_status}, new_values={"status": "annulee"})
     db.session.commit()
     return d
