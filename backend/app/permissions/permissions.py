@@ -22,6 +22,7 @@ PERMISSION_DEFINITIONS = {
     "supplier.read": "Voir les fournisseurs",
     "supplier.create": "Créer un fournisseur",
     "supplier.update": "Modifier un fournisseur",
+    "supplier.delete": "Archiver un fournisseur",
     # Clients
     "customer.read": "Voir les clients",
     "customer.create": "Créer un client",
@@ -162,7 +163,7 @@ ROLE_DEFAULT_PERMISSIONS = {
         "raw_material_category.read", "raw_material_category.create",
         "raw_material_category.update", "raw_material_category.delete",
         "unit.read", "unit.create", "unit.update", "unit.delete",
-        "supplier.read", "supplier.create", "supplier.update",
+        "supplier.read", "supplier.create", "supplier.update", "supplier.delete",
         "stock.read", "stock.adjust", "stock.movement", "stock.inventory",
         "stock.location",
         "purchase.read", "purchase.create", "purchase.update",
