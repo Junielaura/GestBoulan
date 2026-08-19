@@ -59,7 +59,7 @@ export async function apiFetch<T = unknown>(
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const init: RequestInit = { ...rest, method: rest.method, headers };
+    const init: RequestInit = { ...rest, method: rest.method ?? "GET", headers };
     if (body !== undefined && body !== null) {
       init.body = typeof body === "string" ? body : JSON.stringify(body);
     }
@@ -102,6 +102,97 @@ export async function apiFetch<T = unknown>(
     return {
       success: true,
       data: unwrapPayload(data) as T,
+    };
+  };
+
+  let result = await attempt(getAccessToken());
+
+  if (!result.success && result.status === 401 && !AUTH_ENDPOINTS.has(endpoint)) {
+    const refresh = getRefreshToken();
+    if (!refresh) {
+      clearTokens();
+      fireUnauthorized();
+      return result;
+    }
+
+    if (!isRefreshing) {
+      isRefreshing = true;
+      const refreshResult = await doRefresh(refresh);
+      isRefreshing = false;
+      flushQueue();
+
+      if (refreshResult) {
+        result = await attempt(getAccessToken());
+      } else {
+        clearTokens();
+        fireUnauthorized();
+      }
+    } else {
+      await new Promise<void>((resolve) => pendingQueue.push(resolve));
+      result = await attempt(getAccessToken());
+    }
+  }
+
+  return result;
+}
+
+export async function apiFetchRaw<T = unknown>(
+  endpoint: string,
+  options: ApiOptions = {}
+): Promise<ApiResponse<T>> {
+  const attempt = async (token: string | null): Promise<ApiResponse<T>> => {
+    const { body, headers: optHeaders, ...rest } = options;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(optHeaders as Record<string, string> | undefined),
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const init: RequestInit = { ...rest, method: rest.method ?? "GET", headers };
+    if (body !== undefined && body !== null) {
+      init.body = typeof body === "string" ? body : JSON.stringify(body);
+    }
+
+    const response = await fetch(`${API_BASE}${endpoint}`, init);
+
+    let data: Record<string, unknown> | unknown[] | null = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      const record = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+      const rawError = record.error;
+      let message = `Erreur ${response.status}`;
+      let code: string | undefined;
+      if (typeof record.message === "string") {
+        message = record.message;
+      } else if (typeof record.msg === "string") {
+        message = record.msg;
+      } else if (typeof rawError === "string") {
+        message = rawError;
+      } else if (rawError && typeof rawError === "object") {
+        const errObj = rawError as Record<string, unknown>;
+        if (typeof errObj.message === "string") message = errObj.message;
+        else if (typeof errObj.code === "string") message = errObj.code;
+        if (typeof errObj.code === "string") code = errObj.code;
+      }
+      return {
+        success: false,
+        status: response.status,
+        data: null,
+        error: message,
+        code,
+      };
+    }
+
+    return {
+      success: true,
+      data: data as T,
     };
   };
 
