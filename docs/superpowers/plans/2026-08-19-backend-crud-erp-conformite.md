@@ -1,6 +1,6 @@
 # Conformité CRUD ERP backend — Plan d'implémentation
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Corriger les écarts du backend GestBoulan avec les normes CRUD ERP du guide (audit, périodes fermées, gardes de workflow, bugs permissions/réactivation, versioning, verrous, transactions).
 
@@ -24,11 +24,11 @@
 **Fichiers :**
 - Modify: `backend/tests/conftest.py`
 
-- [ ] **Écrire le test** — `tests/test_health.py` (existant) doit passer.
-- [ ] **Vérifier l'échec** — `AttributeError: module 'pytest' has no attribute 'config'`.
-- [ ] **Implémenter** — remplacer `conftest.py` (voir code dans la discussion).
-- [ ] **Vérifier le succès** — `1 passed`.
-- [ ] **Commit** — `fix(test): réparer conftest pour pytest 8.3 + DB test postgres 5434`
+- [x] **Écrire le test** — `tests/test_health.py` (existant) doit passer.
+- [x] **Vérifier l'échec** — `AttributeError: module 'pytest' has no attribute 'config'`.
+- [x] **Implémenter** — remplacer `conftest.py` (voir code dans la discussion).
+- [x] **Vérifier le succès** — `1 passed`.
+- [x] **Commit** — `fix(test): réparer conftest pour pytest 8.3 + DB test postgres 5434`
 
 ## Tâche 2 : Permission `supplier.delete` manquante
 
@@ -36,10 +36,10 @@
 - Modify: `backend/app/permissions/permissions.py`
 - Test: `backend/tests/test_crud_supplier.py`
 
-- [ ] Test admin DELETE supplier → 200 (échoue : 403).
-- [ ] Implémenter : `"supplier.delete"` dans `PERMISSION_DEFINITIONS` + rôle `MAGASINIER`.
-- [ ] Vérifier : test passe + suite `test_crud_supplier.py` verte.
-- [ ] Commit : `fix(rbac): ajouter permission supplier.delete (DELETE fournisseur fonctionnel)`
+- [x] Test admin DELETE supplier → 200 (échoue : 403).
+- [x] Implémenter : `"supplier.delete"` dans `PERMISSION_DEFINITIONS` + rôle `MAGASINIER`.
+- [x] Vérifier : test passe + suite `test_crud_supplier.py` verte.
+- [x] Commit : `fix(rbac): ajouter permission supplier.delete (DELETE fournisseur fonctionnel)`
 
 ## Tâche 3 : Réactivation client — restaurer `is_active`
 
@@ -47,9 +47,9 @@
 - Modify: `backend/app/services/sales_service.py:112-118`
 - Test: `backend/tests/test_crud_customer.py`
 
-- [ ] Test : delete puis reactivate → `is_active is True`, `status == "actif"` (échoue : is_active False).
-- [ ] Implémenter : `customer.reactivate()` + `customer.status = CustomerStatus.ACTIF`.
-- [ ] Commit : `fix(sales): la réactivation client restaure is_active`
+- [x] Test : delete puis reactivate → `is_active is True`, `status == "actif"` (échoue : is_active False).
+- [x] Implémenter : `customer.reactivate()` + `customer.status = CustomerStatus.ACTIF`.
+- [x] Commit : `fix(sales): la réactivation client restaure is_active`
 
 ## Tâche 4 : Versioning optimiste mort (fournisseur + client)
 
@@ -57,9 +57,9 @@
 - Modify: `backend/app/schemas/purchasing.py`, `backend/app/schemas/sales.py`
 - Test: `backend/tests/test_crud_supplier.py`, `backend/tests/test_crud_customer.py`
 
-- [ ] Test existant supplier stale version (409) + nouveau test customer (échoue : 422/ignoré).
-- [ ] Implémenter : `version = fields.Integer(required=False)` dans `SupplierUpdateSchema` et `CustomerUpdateSchema`.
-- [ ] Commit : `fix(versioning): exposer version dans les schémas supplier/customer (409 STALE_VERSION effectif)`
+- [x] Test existant supplier stale version (409) + nouveau test customer (échoue : 422/ignoré).
+- [x] Implémenter : `version = fields.Integer(required=False)` dans `SupplierUpdateSchema` et `CustomerUpdateSchema`.
+- [x] Commit : `fix(versioning): exposer version dans les schémas supplier/customer (409 STALE_VERSION effectif)`
 
 ## Tâche 5 : Machines à états non contournables
 
@@ -67,9 +67,9 @@
 - Modify: `backend/app/services/sales_service.py`, `backend/app/services/billing_service.py`
 - Test: `backend/tests/test_sales_api.py`, `backend/tests/test_billing_api.py`
 
-- [ ] Tests : PUT statut → 422 `STATUS_NOT_DIRECTLY_SETTABLE` (SO/delivery/invoice) ; cancel livraison terminée → 409.
-- [ ] Implémenter : gardes `ORDER_NOT_EDITABLE`/`DELIVERY_NOT_EDITABLE`/`INVOICE_NOT_EDITABLE` + rejet du champ `status` via PUT + garde `cancel_delivery`.
-- [ ] Commit : `fix(workflow): transitions d'état non contournables (PUT sans statut, garde cancel livraison)`
+- [x] Tests : PUT statut → 422 `STATUS_NOT_DIRECTLY_SETTABLE` (SO/delivery/invoice) ; cancel livraison terminée → 409.
+- [x] Implémenter : gardes `ORDER_NOT_EDITABLE`/`DELIVERY_NOT_EDITABLE`/`INVOICE_NOT_EDITABLE` + rejet du champ `status` via PUT + garde `cancel_delivery`.
+- [x] Commit : `fix(workflow): transitions d'état non contournables (PUT sans statut, garde cancel livraison)`
 
 ## Tâche 6 : Audit des ventes
 
@@ -77,9 +77,9 @@
 - Modify: `backend/app/services/sales_service.py`
 - Test: `backend/tests/test_audit_sales.py` (nouveau)
 
-- [ ] Test : opérations client/commande → modules `customers` et `sales-orders` dans `/audit`.
-- [ ] Implémenter : appels `audit()` avant chaque commit des fonctions mutantes.
-- [ ] Commit : `feat(audit): tracer toutes les opérations ventes (clients, commandes, livraisons)`
+- [x] Test : opérations client/commande → modules `customers` et `sales-orders` dans `/audit`.
+- [x] Implémenter : appels `audit()` avant chaque commit des fonctions mutantes.
+- [x] Commit : `feat(audit): tracer toutes les opérations ventes (clients, commandes, livraisons)`
 
 ## Tâche 7 : Audit de la facturation
 
@@ -87,9 +87,9 @@
 - Modify: `backend/app/services/billing_service.py`
 - Test: `backend/tests/test_audit_billing.py` (nouveau)
 
-- [ ] Test : modules `invoices`, `payments`, `credit-notes` dans `/audit`.
-- [ ] Implémenter : appels `audit()` dans create/update/issue/cancel invoice, record_payment, create_credit_note.
-- [ ] Commit : `feat(audit): tracer factures, paiements et avoirs`
+- [x] Test : modules `invoices`, `payments`, `credit-notes` dans `/audit`.
+- [x] Implémenter : appels `audit()` dans create/update/issue/cancel invoice, record_payment, create_credit_note.
+- [x] Commit : `feat(audit): tracer factures, paiements et avoirs`
 
 ## Tâche 8 : Comptabilité — audit + périodes fermées + gardes + lecture
 
@@ -97,9 +97,9 @@
 - Modify: `backend/app/services/accounting_service.py`, `backend/app/routes/accounting.py`
 - Test: `backend/tests/test_accounting_compliance.py` (nouveau)
 
-- [ ] Tests : entrée en période fermée → 409 ; fermeture période avec écritures → 200 ; cancel écriture postée → 409 ; audit module `accounting` ; GET `/journal-entries`.
-- [ ] Implémenter : audit sur toutes les méthodes mutantes ; gardes période/exercice fermés dans create/post ; gardes statut dans post/cancel ; `validate_period_closure` sans blocage des écritures ; `get_journal_entries` + route GET.
-- [ ] Commit : `fix(accounting): périodes fermées bloquent les écritures, gardes post/cancel, audit, GET journal-entries`
+- [x] Tests : entrée en période fermée → 409 ; fermeture période avec écritures → 200 ; cancel écriture postée → 409 ; audit module `accounting` ; GET `/journal-entries`.
+- [x] Implémenter : audit sur toutes les méthodes mutantes ; gardes période/exercice fermés dans create/post ; gardes statut dans post/cancel ; `validate_period_closure` sans blocage des écritures ; `get_journal_entries` + route GET.
+- [x] Commit : `fix(accounting): périodes fermées bloquent les écritures, gardes post/cancel, audit, GET journal-entries`
 
 ## Tâche 9 : Contre-passation des écritures postées
 
@@ -108,9 +108,9 @@
 - Create: `backend/migrations/versions/20260819_reversal_of_journal_entry.py`
 - Test: `backend/tests/test_accounting_compliance.py`
 
-- [ ] Test : POST `/reverse` sur écriture postée → 201 avec `reversal_of_id` ; double reverse → 409.
-- [ ] Implémenter : colonne `reversal_of_id` (+ migration), `reverse_journal_entry`, route POST.
-- [ ] Commit : `feat(accounting): contre-passation d'écritures postées (reversal_of_id)`
+- [x] Test : POST `/reverse` sur écriture postée → 201 avec `reversal_of_id` ; double reverse → 409.
+- [x] Implémenter : colonne `reversal_of_id` (+ migration), `reverse_journal_entry`, route POST.
+- [x] Commit : `feat(accounting): contre-passation d'écritures postées (reversal_of_id)`
 
 ## Tâche 10 : Verrou advisory références ACH/REC
 
@@ -118,9 +118,9 @@
 - Modify: `backend/app/services/purchasing_service.py:319-325`
 - Test: `backend/tests/test_purchasing_api.py`
 
-- [ ] Test séquentialité des références (correctif préventif de course).
-- [ ] Implémenter : `pg_advisory_xact_lock` (clés 56/57).
-- [ ] Commit : `fix(purchasing): verrou advisory sur références ACH/REC (concurrence)`
+- [x] Test séquentialité des références (correctif préventif de course).
+- [x] Implémenter : `pg_advisory_xact_lock` (clés 56/57).
+- [x] Commit : `fix(purchasing): verrou advisory sur références ACH/REC (concurrence)`
 
 ## Tâche 11 : Transactions atomiques commande / livraison / facture
 
@@ -128,9 +128,9 @@
 - Modify: `backend/app/services/sales_service.py:172-173`, `:357-358`, `backend/app/services/billing_service.py:90-91`
 - Test: `backend/tests/test_sales_api.py`, `backend/tests/test_billing_api.py`
 
-- [ ] Tests : erreur sur une ligne → aucun en-tête persisté (total 0).
-- [ ] Implémenter : premier `commit()` → `flush()`, commit unique final.
-- [ ] Commit : `fix(tx): création commande/livraison/facture atomique (flush + commit unique)`
+- [x] Tests : erreur sur une ligne → aucun en-tête persisté (total 0).
+- [x] Implémenter : premier `commit()` → `flush()`, commit unique final.
+- [x] Commit : `fix(tx): création commande/livraison/facture atomique (flush + commit unique)`
 
 ## Tâche 12 : Endpoints paiements + factures fournisseurs
 
@@ -138,9 +138,9 @@
 - Modify: `backend/app/services/billing_service.py`, `backend/app/routes/billing.py`
 - Test: `backend/tests/test_billing_api.py`
 
-- [ ] Tests : GET `/billing/payments` → 200 ; POST `/billing/supplier-invoices` → 201 `fournisseur`.
-- [ ] Implémenter : `list_payments`, route GET payments, route POST supplier-invoices.
-- [ ] Commit : `feat(billing): endpoints paiements (liste) et factures fournisseurs`
+- [x] Tests : GET `/billing/payments` → 200 ; POST `/billing/supplier-invoices` → 201 `fournisseur`.
+- [x] Implémenter : `list_payments`, route GET payments, route POST supplier-invoices.
+- [x] Commit : `feat(billing): endpoints paiements (liste) et factures fournisseurs`
 
 ---
 
