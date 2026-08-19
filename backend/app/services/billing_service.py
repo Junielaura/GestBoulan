@@ -13,6 +13,7 @@ from app.models.reference import Product, Unit
 from app.models.sales import SalesOrder, Delivery, Customer, SalesOrderStatus, DeliveryStatus
 from app.models.purchasing import Supplier
 from app.services import reference_service
+from app.utils.audit import audit
 
 
 # -- Invoice Service --
@@ -88,6 +89,13 @@ def create_invoice(data):
     )
 
     db.session.add(invoice)
+    db.session.flush()
+    inv_type = invoice.invoice_type.value if hasattr(invoice.invoice_type, "value") else invoice.invoice_type
+    inv_status = invoice.status.value if hasattr(invoice.status, "value") else invoice.status
+    audit("create", "invoices", "Invoice", invoice.id, new_values={
+        "reference": invoice.reference, "invoice_type": inv_type,
+        "status": inv_status,
+    })
     db.session.commit()
 
     # Handle items if provided
@@ -140,6 +148,7 @@ def update_invoice(invoice_id, data):
     invoice.tax_amount = invoice.subtotal * Decimal("0.20")
     invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
     db.session.add(invoice)
+    audit("update", "invoices", "Invoice", invoice.id, new_values=data)
     db.session.commit()
     return invoice
 
@@ -149,9 +158,12 @@ def issue_invoice(invoice_id):
     invoice = get_invoice(invoice_id)
     if invoice.status != InvoiceStatus.DRAFT:
         raise ValidationError("Seule une facture en brouillon peut etre emissee.", code="INVOICE_NOT_DRAFT")
+    old_status = invoice.status.value
     invoice.status = InvoiceStatus.ISSUED
     invoice.issue_date = datetime.now(timezone.utc)
     db.session.add(invoice)
+    audit("status_change", "invoices", "Invoice", invoice.id,
+          old_values={"status": old_status}, new_values={"status": "emise"})
     db.session.commit()
     return invoice
 
@@ -160,10 +172,13 @@ def cancel_invoice(invoice_id):
     from app.models.billing import InvoiceStatus
     invoice = get_invoice(invoice_id)
     if invoice.status in (InvoiceStatus.PAID, InvoiceStatus.ISSUED):
-        raise ValidationError("Impossible d'annuler une facture deja emisee ou payee.", code="INVOICE_ALREADY_ISSUED")
+        raise ValidationError("Impossible d'annuler une facture deja emissee ou payee.", code="INVOICE_ALREADY_ISSUED")
+    old_status = invoice.status.value
     invoice.status = InvoiceStatus.CANCELLED
     invoice.cancelled_at = datetime.now(timezone.utc)
     db.session.add(invoice)
+    audit("status_change", "invoices", "Invoice", invoice.id,
+          old_values={"status": old_status}, new_values={"status": "annulee"})
     db.session.commit()
     return invoice
 
@@ -207,6 +222,11 @@ def record_payment(invoice_id, data):
         notes=data.get("notes"),
     )
     db.session.add(payment)
+    db.session.flush()
+    audit("create", "payments", "Payment", payment.id, new_values={
+        "reference": payment.reference, "invoice_id": payment.invoice_id,
+        "amount": float(payment.amount),
+    })
 
     # Update invoice status
     total_paid_after = total_paid + amount
@@ -250,6 +270,11 @@ def create_credit_note(invoice_id, data):
     from app.services import reference_service
     credit_note.reference = reference_service.generate_reference("AVO")
     db.session.add(credit_note)
+    db.session.flush()
+    audit("create", "credit-notes", "CreditNote", credit_note.id, new_values={
+        "reference": credit_note.reference, "invoice_id": credit_note.invoice_id,
+        "amount": float(credit_note.amount),
+    })
     db.session.commit()
     return credit_note
 
