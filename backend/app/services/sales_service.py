@@ -111,8 +111,8 @@ def soft_delete_customer(customer_id):
 
 def reactivate_customer(customer_id):
     customer = get_customer(customer_id)
+    customer.reactivate()
     customer.status = CustomerStatus.ACTIF
-    customer.deactivated_at = None
     db.session.add(customer)
     db.session.commit()
     return customer
