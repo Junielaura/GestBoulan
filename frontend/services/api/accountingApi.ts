@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/http";
+import { apiFetch, apiFetchRaw } from "@/lib/http";
 
 export interface Account {
   id: number;
@@ -79,6 +79,21 @@ export const accountingApi = {
     return res.data;
   },
 
+  getJournalEntries: async (params?: { page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.page !== undefined) qs.set("page", String(params.page));
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    const res = await apiFetchRaw<{
+      items: JournalEntry[];
+      total: number;
+      page: number;
+      limit: number;
+    }>(`/accounting/journal-entries${query}`);
+    if (!res.success || !res.data) throw new Error(res.error || "Erreur");
+    return res.data;
+  },
+
   postJournalEntry: async (entryId: number) => {
     const res = await apiFetch(`/accounting/journal-entries/${entryId}/post`, { method: "POST" });
     if (!res.success) throw new Error(res.error || "Erreur");
@@ -89,6 +104,23 @@ export const accountingApi = {
     const res = await apiFetch(`/accounting/journal-entries/${entryId}/cancel`, { method: "POST" });
     if (!res.success) throw new Error(res.error || "Erreur");
     return res.data;
+  },
+
+  reverseJournalEntry: async (entryId: number) => {
+    const res = await apiFetch<JournalEntry>(`/accounting/journal-entries/${entryId}/reverse`, {
+      method: "POST",
+    });
+    if (!res.success) {
+      return {
+        success: false as const,
+        code: res.code,
+        error: res.error,
+      };
+    }
+    return {
+      success: true as const,
+      data: res.data as JournalEntry,
+    };
   },
 
   // Reports
