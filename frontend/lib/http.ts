@@ -2,8 +2,9 @@ import { clearTokens, getAccessToken, getRefreshToken, hasAccessToken, setTokens
 
 export interface ApiResponse<T> {
   success: boolean;
-  data?: T;
+  data?: T | null;
   error?: string;
+  code?: string;
   status?: number;
 }
 
@@ -76,6 +77,7 @@ export async function apiFetch<T = unknown>(
       const record = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
       const rawError = record.error;
       let message = `Erreur ${response.status}`;
+      let code: string | undefined;
       if (typeof record.message === "string") {
         message = record.message;
       } else if (typeof record.msg === "string") {
@@ -86,12 +88,14 @@ export async function apiFetch<T = unknown>(
         const errObj = rawError as Record<string, unknown>;
         if (typeof errObj.message === "string") message = errObj.message;
         else if (typeof errObj.code === "string") message = errObj.code;
+        if (typeof errObj.code === "string") code = errObj.code;
       }
       return {
         success: false,
         status: response.status,
-        data: unwrapPayload(data) as T,
+        data: null,
         error: message,
+        code,
       };
     }
 
