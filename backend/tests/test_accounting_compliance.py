@@ -127,3 +127,33 @@ def test_accounting_operations_are_audited(client, admin_headers, accounting_set
     actions = [log["action"] for log in resp.get_json()["items"]]
     assert "create" in actions
     assert "post" in actions
+
+
+def test_reverse_posted_entry_creates_reversal(client, admin_headers, accounting_setup):
+    created = client.post("/api/v1/accounting/journal-entries", headers=admin_headers,
+                          json=_entry_payload(accounting_setup))
+    assert created.status_code == 201, created.get_json()
+    entry_id = created.get_json()["id"]
+    posted = client.post(f"/api/v1/accounting/journal-entries/{entry_id}/post",
+                         headers=admin_headers)
+    assert posted.status_code == 200, posted.get_json()
+
+    resp = client.post(f"/api/v1/accounting/journal-entries/{entry_id}/reverse",
+                       headers=admin_headers)
+    assert resp.status_code == 201, resp.get_json()
+    body = resp.get_json()
+    assert body["status"] == "postee"
+    assert body["reversal_of_id"] == entry_id
+
+
+def test_double_reverse_returns_409(client, admin_headers, accounting_setup):
+    created = client.post("/api/v1/accounting/journal-entries", headers=admin_headers,
+                          json=_entry_payload(accounting_setup))
+    entry_id = created.get_json()["id"]
+    client.post(f"/api/v1/accounting/journal-entries/{entry_id}/post", headers=admin_headers)
+    client.post(f"/api/v1/accounting/journal-entries/{entry_id}/reverse", headers=admin_headers)
+
+    resp = client.post(f"/api/v1/accounting/journal-entries/{entry_id}/reverse",
+                       headers=admin_headers)
+    assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "ALREADY_REVERSED"

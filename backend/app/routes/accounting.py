@@ -244,6 +244,12 @@ def build_accounting_blueprint():
         result, status = AccountingService.cancel_journal_entry(entry_id)
         return jsonify(result), status
 
+    @bp.route("/journal-entries/<int:entry_id>/reverse", methods=["POST"])
+    @require_permission("accounting.validate")
+    def reverse_journal_entry(entry_id):
+        result, status = AccountingService.reverse_journal_entry(entry_id)
+        return jsonify(result), status
+
     # -- Reports --
     @bp.route("/trial-balance", methods=["GET"])
     @require_permission("accounting.read")

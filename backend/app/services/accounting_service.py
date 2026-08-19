@@ -428,6 +428,60 @@ class AccountingService:
         return entry.to_dict(), 200
 
     @staticmethod
+    def reverse_journal_entry(entry_id):
+        """Create a reversing journal entry (contre-passation) for a posted entry."""
+        from app.models.accounting import JournalEntryLine
+
+        entry = JournalEntry.query.get(entry_id)
+        if not entry:
+            return {"error": "Entry not found"}, 404
+
+        if entry.status != EntryStatus.POSTED:
+            raise ConflictError(
+                "Seule une écriture postée peut être contre-passée.",
+                code="ENTRY_NOT_POSTED",
+            )
+
+        if entry.reversal_of_id is not None:
+            raise ConflictError(
+                "Cette écriture est déjà une contre-passation.",
+                code="ENTRY_IS_REVERSAL",
+            )
+
+        existing_reversal = JournalEntry.query.filter_by(reversal_of_id=entry.id).first()
+        if existing_reversal:
+            raise ConflictError(
+                "Cette écriture a déjà été contre-passée.",
+                code="ALREADY_REVERSED",
+            )
+
+        reversal = JournalEntry(
+            period_id=entry.period_id,
+            journal_id=entry.journal_id,
+            description=f"Contre-passation de l'écriture {entry.id}",
+            entry_date=datetime.utcnow(),
+            status=EntryStatus.POSTED,
+            reversal_of_id=entry.id,
+        )
+        db.session.add(reversal)
+        db.session.flush()
+
+        for line in entry.lines:
+            db.session.add(JournalEntryLine(
+                entry_id=reversal.id,
+                account_id=line.account_id,
+                debit=line.credit,
+                credit=line.debit,
+                narration=f"Contre-passation: {line.narration or entry.description}",
+            ))
+
+        audit("reverse", "accounting", "JournalEntry", reversal.id,
+              old_values={"reversal_of_id": None},
+              new_values={"reversal_of_id": entry.id, "status": "postee"})
+        db.session.commit()
+        return reversal.to_dict(), 201
+
+    @staticmethod
     def get_journal_entries(page=1, limit=20, status=None, period_id=None):
         """List journal entries, optionally filtered by status or period."""
         from app.models.accounting import JournalEntry

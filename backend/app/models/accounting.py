@@ -194,11 +194,15 @@ class JournalEntry(db.Model):
     status = db.Column(
         db.Enum(EntryStatus), nullable=False, default=EntryStatus.DRAFT,
     )
+    reversal_of_id = db.Column(
+        db.Integer, db.ForeignKey("journal_entries.id"), nullable=True, index=True
+    )
 
     # Relationships
     period = db.relationship("AccountingPeriod", backref="journal_entries")
     journal = db.relationship("Journal", backref="journal_entries")
     lines = db.relationship("JournalEntryLine", backref="entry", lazy="selectin")
+    reversal_of = db.relationship("JournalEntry", remote_side=[id], backref="reversals")
 
     def to_dict(self):
         return {
@@ -208,6 +212,7 @@ class JournalEntry(db.Model):
             "description": self.description,
             "entry_date": self.entry_date.isoformat() if self.entry_date else None,
             "status": self.status.value,
+            "reversal_of_id": self.reversal_of_id,
         }
 
 
