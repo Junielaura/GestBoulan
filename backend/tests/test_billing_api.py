@@ -104,3 +104,40 @@ def test_invoice_creation_is_atomic(client):
 
     listed = client.get("/api/v1/billing/invoices", headers=headers).get_json()
     assert listed["total"] == 0
+
+
+def test_list_payments_endpoint(client):
+    headers = _auth(client)
+    customer = _make_customer(client, headers, "B007")
+    inv = client.post("/api/v1/billing/invoices", headers=headers, json={
+        "invoice_type": "client",
+        "customer_id": customer["id"],
+        "items": [{"description": "Produit", "quantity": 1, "unit_price": 500}],
+    }).get_json()
+    pm = client.post("/api/v1/billing/methods", headers=headers,
+                     json={"code": "P-ESP", "label": "Espèces"}).get_json()
+    pay = client.post(f"/api/v1/billing/invoices/{inv['id']}/pay", headers=headers,
+                      json={"payment_method_id": pm["id"], "amount": 500})
+    assert pay.status_code == 200, pay.get_json()
+
+    listed = client.get("/api/v1/billing/payments", headers=headers)
+    assert listed.status_code == 200
+    body = listed.get_json()
+    assert body["total"] >= 1
+    assert body["items"][0]["invoice_id"] == inv["id"]
+
+
+def test_create_supplier_invoice_endpoint(client):
+    headers = _auth(client)
+    sup = client.post("/api/v1/suppliers", headers=headers,
+                      json={"code": "F-EP-01", "name": "Fournisseur EP"}).get_json()
+
+    resp = client.post("/api/v1/billing/supplier-invoices", headers=headers, json={
+        "supplier_id": sup["id"],
+        "items": [{"description": "Matière", "quantity": 10, "unit_price": 120}],
+    })
+    assert resp.status_code == 201, resp.get_json()
+    body = resp.get_json()
+    assert body["invoice_type"] == "fournisseur"
+    assert body["supplier_id"] == sup["id"]
+    assert body["total_amount"] == 1440

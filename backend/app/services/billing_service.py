@@ -402,3 +402,18 @@ def get_invoice_balance(invoice_id):
         "balance_due": round(total_amount - total_paid, 2),
         "status": invoice.status.value,
     }
+
+
+def list_payments(page=1, limit=20, invoice_id=None):
+    """List payments, optionally filtered by invoice."""
+    from app.models.billing import Payment
+    q = Payment.query
+    if invoice_id:
+        q = q.filter(Payment.invoice_id == invoice_id)
+    total = q.count()
+    items = [
+        p.to_dict() for p in
+        q.order_by(Payment.payment_date.desc())
+        .limit(limit).offset((page - 1) * limit).all()
+    ]
+    return {"items": items, "total": total, "page": page, "limit": limit}

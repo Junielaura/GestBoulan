@@ -102,6 +102,15 @@ def build_billing_blueprint():
         balance = billing_service.get_invoice_balance(invoice_id)
         return jsonify(balance), 200
 
+    # --- Payments ---
+    @bp.get("/payments", endpoint="list_payments")
+    @require_permission("payment.read")
+    def _list_payments():
+        page, limit = _page_params()
+        invoice_id = request.args.get("invoice_id", type=int)
+        result = billing_service.list_payments(page=page, limit=limit, invoice_id=invoice_id)
+        return jsonify(result), 200
+
     # --- Payment Methods ---
     @bp.get("/methods", endpoint="list_payment_methods")
     @require_permission("payment.read")
@@ -141,5 +150,14 @@ def build_billing_blueprint():
         data = request.get_json(silent=True) or {}
         credit_note = b_create(data["invoice_id"], data)
         return jsonify(credit_note.to_dict()), 201
+
+    # --- Supplier Invoices ---
+    @bp.post("/supplier-invoices", endpoint="create_supplier_invoice")
+    @require_permission("invoice.create")
+    def _create_supplier_invoice():
+        data = request.get_json(silent=True) or {}
+        supplier_id = data.get("supplier_id")
+        invoice = billing_service.create_supplier_invoice(supplier_id, data)
+        return jsonify(invoice.to_dict()), 201
 
     return bp
