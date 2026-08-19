@@ -96,13 +96,17 @@ def create_invoice(data):
         "reference": invoice.reference, "invoice_type": inv_type,
         "status": inv_status,
     })
-    db.session.commit()
 
     # Handle items if provided
     items_data = data.get("items") or []
     for item_data in items_data:
         description = item_data.get("description", "")
         quantity = item_data.get("quantity", 0)
+        if quantity < 0:
+            raise ValidationError(
+                "La quantité d'une ligne de facture ne peut pas être négative.",
+                code="INVOICE_LINE_NEGATIVE_QUANTITY",
+            )
         unit_price = item_data.get("unit_price", 0)
         discount_percent = item_data.get("discount_percent", 0)
         unit_total = quantity * unit_price

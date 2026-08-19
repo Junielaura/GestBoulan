@@ -117,3 +117,30 @@ def test_delivery_status_not_settable_via_put(client):
                       json={"status": "completed"})
     assert resp.status_code == 422
     assert resp.get_json()["error"]["code"] == "STATUS_NOT_DIRECTLY_SETTABLE"
+
+
+def test_sales_order_creation_is_atomic(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "AT-01", "name": "Client"}).get_json()
+    resp = client.post("/api/v1/sales/orders", headers=headers,
+                       json={"customer_id": c["id"],
+                             "items": [{"product_id": 999999, "quantity": 1, "unit_price": 10}]})
+    assert resp.status_code == 404
+    assert resp.get_json()["error"]["code"] == "PRODUCT_NOT_FOUND"
+
+    listed = client.get("/api/v1/sales/orders", headers=headers).get_json()
+    assert listed["total"] == 0
+
+
+def test_delivery_creation_is_atomic(client):
+    headers = _auth(client)
+    c = client.post("/api/v1/sales/customers", headers=headers,
+                    json={"code": "AT-02", "name": "Client"}).get_json()
+    resp = client.post("/api/v1/sales/deliveries", headers=headers,
+                       json={"customer_id": c["id"],
+                             "items": [{"sales_order_item_id": 999999}]})
+    assert resp.status_code == 422
+
+    listed = client.get("/api/v1/sales/deliveries", headers=headers).get_json()
+    assert listed["total"] == 0

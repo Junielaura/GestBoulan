@@ -86,3 +86,21 @@ def test_invoice_not_editable_after_issue(client):
                       json={"notes": "modif"})
     assert resp.status_code == 409
     assert resp.get_json()["error"]["code"] == "INVOICE_NOT_EDITABLE"
+
+
+def test_invoice_creation_is_atomic(client):
+    headers = _auth(client)
+    customer = _make_customer(client, headers, "B006")
+    resp = client.post("/api/v1/billing/invoices", headers=headers, json={
+        "invoice_type": "client",
+        "customer_id": customer["id"],
+        "items": [
+            {"description": "Produit OK", "quantity": 1, "unit_price": 100},
+            {"description": "Quantité négative", "quantity": -1, "unit_price": 10},
+        ],
+    })
+    assert resp.status_code == 422
+    assert resp.get_json()["error"]["code"] == "INVOICE_LINE_NEGATIVE_QUANTITY"
+
+    listed = client.get("/api/v1/billing/invoices", headers=headers).get_json()
+    assert listed["total"] == 0

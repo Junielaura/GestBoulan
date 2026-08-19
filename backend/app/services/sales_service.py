@@ -185,7 +185,6 @@ def create_sales_order(data):
     audit("create", "sales-orders", "SalesOrder", so.id, new_values={
         "reference": so.reference, "status": so.status.value,
     })
-    db.session.commit()
 
     items_data = data.get("items") or []
     for item_data in items_data:
@@ -396,7 +395,6 @@ def create_delivery(data):
     audit("create", "deliveries", "Delivery", d.id, new_values={
         "reference": d.reference, "status": d.status.value,
     })
-    db.session.commit()
 
     items_data = data.get("items") or []
     for item_data in items_data:
