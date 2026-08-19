@@ -277,3 +277,29 @@ def test_cancel_po(client, app, auth_headers):
     cancelled = client.post(f"/api/v1/purchase-orders/{po_id}/cancel", headers=headers)
     assert cancelled.status_code == 200
     assert cancelled.get_json()["status"] == "cancelled"
+
+
+def test_reference_generation_is_sequential(client, app, auth_headers):
+    """Les références ACH des commandes créées sont séquentielles et uniques."""
+    headers = auth_headers("magasinier")
+    refs = []
+    for _ in range(3):
+        created = _create_po(client, app, headers)
+        assert created.status_code == 201, created.get_json()
+        refs.append(created.get_json()["reference"])
+
+    assert len(set(refs)) == 3
+    today = refs[0].split("-")[1]
+    assert refs == [f"ACH-{today}-000{i}" for i in range(1, 4)]
+
+    po_id = client.get("/api/v1/purchase-orders", headers=auth_headers("resp_prod")).get_json()["items"][0]["id"]
+    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    po_item_id = _get_po_item_id(client, app, po_id, headers)
+    receipt = client.post(
+        "/api/v1/goods-receipts",
+        json={"purchase_order_id": po_id,
+              "items": [{"purchase_order_item_id": po_item_id, "quantity_received": 1}]},
+        headers=headers,
+    )
+    assert receipt.status_code == 201, receipt.get_json()
+    assert receipt.get_json()["reference"].startswith("REC-")

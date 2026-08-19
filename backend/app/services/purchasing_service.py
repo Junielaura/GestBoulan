@@ -308,6 +308,9 @@ def _guard_status(po, allowed, error_code):
         raise ConflictError("État de commande non autorisé pour cette opération.", code=error_code)
 
 
+_PURCHASING_REFERENCE_LOCKS = {"ACH": 56, "REC": 57}
+
+
 def _next_po_reference():
     return _next_reference("purchase_orders", "ACH")
 
@@ -317,6 +320,9 @@ def _next_receipt_reference():
 
 
 def _next_reference(table, prefix):
+    lock_key = _PURCHASING_REFERENCE_LOCKS.get(prefix)
+    if lock_key:
+        db.session.execute(db.text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key})
     today = datetime.now(timezone.utc).strftime("%Y%m%d")
     existing = PurchasesQuery.last(table, prefix, today)
     if existing is None:
