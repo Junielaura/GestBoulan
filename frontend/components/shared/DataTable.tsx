@@ -20,6 +20,13 @@ export interface DataTableRowAction<T> {
   kind?: "default" | "destructive";
   onClick: (row: T) => void;
   visible?: (row: T) => boolean;
+  /** Demander confirmation avant exécution (pour actions de workflow) */
+  confirm?: {
+    title: string;
+    description: string;
+    confirmText?: string;
+    destructive?: boolean;
+  };
 }
 
 interface DataTableProps<T> {

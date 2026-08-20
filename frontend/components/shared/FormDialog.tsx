@@ -5,7 +5,6 @@ import { X } from "lucide-react";
 
 import { CrudFormField } from "@/services/crud/types";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { FormFieldInput } from "./FormFieldInput";
 
 export interface FormDialogState<T> {
