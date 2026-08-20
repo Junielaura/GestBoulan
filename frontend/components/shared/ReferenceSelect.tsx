@@ -25,6 +25,17 @@ const SOURCE_MAP: Record<CrudReferenceSource, string> = {
   "payment-methods": "/billing/methods",
   recipes: "/recipes",
   accounts: "/accounting/accounts",
+  "stock/locations": "/stock/locations",
+  batches: "/batches",
+  "production/orders": "/production/orders",
+  "quality/criteria": "/quality/criteria",
+  "billing/invoices": "/billing/invoices",
+  "sales/customers": "/sales/customers",
+  roles: "/roles",
+  permissions: "/permissions",
+  "accounting/fiscal-years": "/accounting/fiscal-years",
+  "accounting/accounting-periods": "/accounting/accounting-periods",
+  "accounting/journals": "/accounting/journals",
 };
 
 interface ReferenceSelectProps {

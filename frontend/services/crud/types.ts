@@ -2,6 +2,11 @@ import type { ReactNode } from "react";
 
 export type CrudColumnType = "text" | "currency" | "number" | "date" | "status";
 
+/** Base entity with index signature for Record<string, unknown> compatibility */
+export interface EntityBase {
+  [key: string]: unknown;
+}
+
 export interface CrudColumn<T> {
   key: string;
   header: string;
@@ -73,6 +78,8 @@ export interface CrudResourceConfig<T, TCreate = Record<string, unknown>, TUpdat
   archiveable?: boolean;
   /** Défaut true ; false si pas de PUT backend */
   editable?: boolean;
+  /** Rendu sans AppShell (pour pages à onglets) */
+  embedded?: boolean;
 }
 
 export interface CrudFormSchema<TCreate, TUpdate> {
@@ -101,7 +108,18 @@ export type CrudReferenceSource =
   | "work-centers"
   | "payment-methods"
   | "recipes"
-  | "accounts";
+  | "accounts"
+  | "stock/locations"
+  | "batches"
+  | "production/orders"
+  | "quality/criteria"
+  | "billing/invoices"
+  | "sales/customers"
+  | "roles"
+  | "permissions"
+  | "accounting/fiscal-years"
+  | "accounting/accounting-periods"
+  | "accounting/journals";
 
 export interface CrudFormField {
   name: string;
@@ -129,6 +147,12 @@ export interface FormDialogState<T> {
   row?: T;
 }
 
+export interface ChildActionState<T> {
+  action: ChildCreateAction<T>;
+  row: T;
+  defaultValues: Record<string, unknown>;
+}
+
 export interface WorkflowAction<T> {
   /** Nom de l'action backend, ex. "send", "validate", "post" */
   action: string;
@@ -143,10 +167,11 @@ export interface ChildCreateAction<T> {
   /** Sous-chemin backend, ex. "results", "pay", "versions" */
   path: string;
   label: string;
+  kind?: "default" | "destructive";
   perm?: string;
   dialogTitle: string;
   fields: CrudFormField[];
-  defaultValues: () => Record<string, unknown>;
+  defaultValues: (row?: T) => Record<string, unknown>;
   visible?: (row: T) => boolean;
 }
 
