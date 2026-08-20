@@ -123,6 +123,12 @@ export interface CrudFormField {
   editValue?: (row: unknown) => string | number | null;
 }
 
+export interface FormDialogState<T> {
+  open: boolean;
+  mode: "create" | "edit";
+  row?: T;
+}
+
 export interface WorkflowAction<T> {
   /** Nom de l'action backend, ex. "send", "validate", "post" */
   action: string;
