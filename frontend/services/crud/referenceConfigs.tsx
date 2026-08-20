@@ -66,6 +66,7 @@ export const productCategoriesConfig: CrudResourceConfig<Category> = {
   title: "Catégories de produits",
   description: "Référentiel des catégories de produits finis",
   icon: <Tags className="h-5 w-5" />,
+  actionsPlacement: "header",
   columns: [
     { key: "code", header: "Code", className: "font-mono text-xs" },
     { key: "label", header: "Libellé" },
@@ -115,6 +116,7 @@ export const rawMaterialCategoriesConfig: CrudResourceConfig<Category> = {
   title: "Catégories de matières",
   description: "Référentiel des catégories de matières premières",
   icon: <Boxes className="h-5 w-5" />,
+  actionsPlacement: "header",
   columns: [
     { key: "code", header: "Code", className: "font-mono text-xs" },
     { key: "label", header: "Libellé" },
@@ -164,6 +166,7 @@ export const unitsConfig: CrudResourceConfig<Unit> = {
   title: "Unités",
   description: "Référentiel des unités de mesure",
   icon: <Scale className="h-5 w-5" />,
+  actionsPlacement: "header",
   columns: [
     { key: "code", header: "Code", className: "font-mono text-xs" },
     { key: "label", header: "Libellé" },
@@ -210,6 +213,7 @@ export const productsConfig: CrudResourceConfig<Product> = {
   title: "Produits",
   description: "Catalogue des produits finis",
   icon: <Package className="h-5 w-5" />,
+  actionsPlacement: "header",
   columns: [
     { key: "reference", header: "Référence", className: "font-mono text-xs" },
     { key: "label", header: "Libellé" },
@@ -325,6 +329,7 @@ export const rawMaterialsConfig: CrudResourceConfig<RawMaterial> = {
   title: "Matières premières",
   description: "Référentiel des matières premières",
   icon: <Briefcase className="h-5 w-5" />,
+  actionsPlacement: "header",
   columns: [
     { key: "reference", header: "Référence", className: "font-mono text-xs" },
     { key: "label", header: "Libellé" },
