@@ -60,6 +60,10 @@ function buildFieldSchema(field: CrudFormField): z.ZodTypeAny {
     return coerced;
   }
 
+  if (field.kind === "lines") {
+    return z.array(z.record(z.unknown())).optional().default([]);
+  }
+
   return z.unknown();
 }
 

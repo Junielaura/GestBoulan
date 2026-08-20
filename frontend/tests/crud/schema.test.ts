@@ -80,4 +80,28 @@ describe("buildZodSchema", () => {
       expect(typeof result.data.sale_price).toBe("number");
     }
   });
+
+  it("accepte kind:'lines' avec tableau d'objets et défaut []", () => {
+    const fields: CrudFormField[] = [
+      { name: "items", label: "Lignes", kind: "lines" },
+    ];
+    const schema = buildZodSchema(fields);
+    const result = schema.safeParse({ items: [{ qty: 2 }, { qty: 3 }] });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.items).toHaveLength(2);
+    }
+  });
+
+  it("kind:'lines' absent → défaut []", () => {
+    const fields: CrudFormField[] = [
+      { name: "items", label: "Lignes", kind: "lines" },
+    ];
+    const schema = buildZodSchema(fields);
+    const result = schema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.items).toEqual([]);
+    }
+  });
 });
