@@ -2,6 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { accountingApi } from "@/services/api/accountingApi";
 
+function mockResponse(body: unknown, ok = true, status = 200): Response {
+  return {
+    ok,
+    status,
+    json: async () => body,
+  } as Response;
+}
+
 const JE_BASE = {
   id: 1,
   entry_number: "EC-2026-0001",
@@ -35,17 +43,13 @@ const JE_BASE = {
 describe("accountingApi", () => {
   describe("getJournalEntries", () => {
     it("appelle GET /accounting/journal-entries et renvoie la pagination", async () => {
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          items: [JE_BASE],
-          total: 1,
-          page: 1,
-          limit: 100,
-        }),
-      } as any);
+      const fetchMock = vi.fn().mockResolvedValue(mockResponse({
+        success: true,
+        items: [JE_BASE],
+        total: 1,
+        page: 1,
+        limit: 100,
+      }));
 
       vi.stubGlobal("fetch", fetchMock);
 
@@ -65,14 +69,10 @@ describe("accountingApi", () => {
   describe("reverseJournalEntry", () => {
     it("retourne {success:true, data} sur succès (201)", async () => {
       const reversed = { ...JE_BASE, status: "annulee", id: 2, entry_number: "EC-2026-0002" };
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 201,
-        json: async () => ({
-          success: true,
-          data: reversed,
-        }),
-      } as any);
+      const fetchMock = vi.fn().mockResolvedValue(mockResponse({
+        success: true,
+        data: reversed,
+      }, true, 201));
 
       vi.stubGlobal("fetch", fetchMock);
 
@@ -89,17 +89,13 @@ describe("accountingApi", () => {
     });
 
     it("renvoie {success:false, code: ALREADY_REVERSED} sur 409 (sans throw)", async () => {
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: false,
-        status: 409,
-        json: async () => ({
-          success: false,
-          error: {
-            code: "ALREADY_REVERSED",
-            message: "Cette écriture a déjà été contre-passée.",
-          },
-        }),
-      } as any);
+      const fetchMock = vi.fn().mockResolvedValue(mockResponse({
+        success: false,
+        error: {
+          code: "ALREADY_REVERSED",
+          message: "Cette écriture a déjà été contre-passée.",
+        },
+      }, false, 409));
 
       vi.stubGlobal("fetch", fetchMock);
 

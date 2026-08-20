@@ -6,8 +6,16 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/billing/payments",
 }));
 
-import { useAuth } from "@/store/authStore";
+import { useAuth, type User } from "@/store/authStore";
 import PaymentsPage from "@/app/billing/payments/page";
+
+function mockResponse(body: unknown, ok = true, status = 200): Response {
+  return {
+    ok,
+    status,
+    json: async () => body,
+  } as Response;
+}
 
 function mockAuth(permissions: string[] = ["payment.read"]) {
   useAuth.setState({
@@ -21,11 +29,11 @@ function mockAuth(permissions: string[] = ["payment.read"]) {
       permissions,
       last_login_at: null,
       created_at: null,
-    },
+    } satisfies User,
     isAuthenticated: true,
     isLoading: false,
     error: null,
-  } as any);
+  });
 }
 
 describe("PaymentsPage", () => {
@@ -33,38 +41,34 @@ describe("PaymentsPage", () => {
     mockAuth(["payment.read"]);
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          items: [
-            {
-              id: 1,
-              reference: "PAY-001",
-              invoice_id: 42,
-              payment_method_id: 1,
-              amount: 1250.5,
-              payment_date: "2026-08-10",
-              transaction_id: "TX-1",
-              notes: null,
-            },
-            {
-              id: 2,
-              reference: "PAY-002",
-              invoice_id: 43,
-              payment_method_id: 1,
-              amount: 999.0,
-              payment_date: "2026-08-11",
-              transaction_id: null,
-              notes: "OK",
-            },
-          ],
-          total: 2,
-          page: 1,
-          limit: 100,
-        }),
-      } as any)
+      vi.fn().mockResolvedValue(mockResponse({
+        success: true,
+        items: [
+          {
+            id: 1,
+            reference: "PAY-001",
+            invoice_id: 42,
+            payment_method_id: 1,
+            amount: 1250.5,
+            payment_date: "2026-08-10",
+            transaction_id: "TX-1",
+            notes: null,
+          },
+          {
+            id: 2,
+            reference: "PAY-002",
+            invoice_id: 43,
+            payment_method_id: 1,
+            amount: 999.0,
+            payment_date: "2026-08-11",
+            transaction_id: null,
+            notes: "OK",
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 100,
+      }))
     );
 
     render(<PaymentsPage />);
@@ -82,11 +86,7 @@ describe("PaymentsPage", () => {
     mockAuth([]);
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ success: true, items: [], total: 0, page: 1, limit: 100 }),
-      } as any)
+      vi.fn().mockResolvedValue(mockResponse({ success: true, items: [], total: 0, page: 1, limit: 100 }))
     );
 
     const { container } = render(<PaymentsPage />);

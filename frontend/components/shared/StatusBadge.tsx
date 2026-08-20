@@ -79,11 +79,15 @@ const VARIANT_CLASSES: Record<StatusVariant, string> = {
   warning: "bg-warning/15 text-warning",
 };
 
-const humanize = (status: string): string =>
-  status
-    .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+const humanize = (status: string): string => {
+  const text = status == null ? "" : String(status);
+  return text === ""
+    ? "—"
+    : text
+        .replace(/_/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+};
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
   status,

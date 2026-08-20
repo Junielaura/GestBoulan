@@ -2,41 +2,45 @@ import { describe, expect, it, vi } from "vitest";
 
 import { billingApi } from "@/services/api/billingApi";
 
+function mockResponse(body: unknown, ok = true, status = 200): Response {
+  return {
+    ok,
+    status,
+    json: async () => body,
+  } as Response;
+}
+
 describe("billingApi", () => {
   describe("getPayments", () => {
     it("appelle GET /billing/payments et renvoie la réponse paginée sans unwrap items", async () => {
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          items: [
-            {
-              id: 1,
-              reference: "PAY-2026-0001",
-              invoice_id: 42,
-              payment_method_id: 1,
-              amount: 1250.5,
-              payment_date: "2026-08-10",
-              transaction_id: "TX-1",
-              notes: null,
-            },
-            {
-              id: 2,
-              reference: "PAY-2026-0002",
-              invoice_id: 43,
-              payment_method_id: 1,
-              amount: 999.0,
-              payment_date: "2026-08-11",
-              transaction_id: null,
-              notes: "OK",
-            },
-          ],
-          total: 2,
-          page: 1,
-          limit: 100,
-        }),
-      } as any);
+      const fetchMock = vi.fn().mockResolvedValue(mockResponse({
+        success: true,
+        items: [
+          {
+            id: 1,
+            reference: "PAY-2026-0001",
+            invoice_id: 42,
+            payment_method_id: 1,
+            amount: 1250.5,
+            payment_date: "2026-08-10",
+            transaction_id: "TX-1",
+            notes: null,
+          },
+          {
+            id: 2,
+            reference: "PAY-2026-0002",
+            invoice_id: 43,
+            payment_method_id: 1,
+            amount: 999.0,
+            payment_date: "2026-08-11",
+            transaction_id: null,
+            notes: "OK",
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 100,
+      }));
 
       vi.stubGlobal("fetch", fetchMock);
 
@@ -57,17 +61,13 @@ describe("billingApi", () => {
     it("propage error.code en cas d'échec (ex: 409)", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue({
-          ok: false,
-          status: 409,
-          json: async () => ({
-            success: false,
-            error: {
-              code: "PAYMENT_ALREADY_ALLOCATED",
-              message: "Paiement déjà alloué.",
-            },
-          }),
-        } as any)
+        vi.fn().mockResolvedValue(mockResponse({
+          success: false,
+          error: {
+            code: "PAYMENT_ALREADY_ALLOCATED",
+            message: "Paiement déjà alloué.",
+          },
+        }, false, 409))
       );
 
       await expect(billingApi.getPayments({ page: 1, limit: 100 })).rejects.toThrow(
@@ -80,10 +80,7 @@ describe("billingApi", () => {
 
   describe("createSupplierInvoice", () => {
     it("poste une facture fournisseur et renvoie l'invoice créé", async () => {
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 201,
-        json: async () => ({
+      const fetchMock = vi.fn().mockResolvedValue(mockResponse({
           success: true,
           data: {
             id: 99,
@@ -102,8 +99,7 @@ describe("billingApi", () => {
             supplier_id: 7,
             cancelled_at: null,
           },
-        }),
-      } as any);
+        }, true, 201));
 
       vi.stubGlobal("fetch", fetchMock);
 
