@@ -4,6 +4,7 @@ import React from "react";
 
 import { apiFetch } from "@/lib/http";
 import { cn } from "@/lib/utils";
+import type { CrudReferenceSource } from "@/services/crud/types";
 
 interface ReferenceItem {
   id: number | string;
@@ -12,18 +13,25 @@ interface ReferenceItem {
   is_active?: boolean;
 }
 
-const SOURCE_MAP: Record<string, string> = {
+const SOURCE_MAP: Record<CrudReferenceSource, string> = {
   units: "/units",
   "product-categories": "/product-categories",
   "raw-material-categories": "/raw-material-categories",
+  suppliers: "/suppliers",
+  customers: "/sales/customers",
+  products: "/products",
+  "raw-materials": "/raw-materials",
+  "work-centers": "/production/work-centers",
+  "payment-methods": "/billing/methods",
+  recipes: "/recipes",
+  accounts: "/accounting/accounts",
 };
 
 interface ReferenceSelectProps {
-  source: "units" | "product-categories" | "raw-material-categories";
+  source: CrudReferenceSource;
   value: number | string | null;
   onChange: (value: number | string | null) => void;
   placeholder?: string;
-  /** Inclure aussi les entités archivées (édition d'une fiche archivée) */
   includeInactive?: boolean;
   required?: boolean;
 }
@@ -31,6 +39,7 @@ interface ReferenceSelectProps {
 /**
  * Select alimenté par un référentiel. Par défaut, n'expose que les entités
  * actives ; `includeInactive` ajoute les archivées (marquées) pour l'édition.
+ * Tolère deux formes de réponse : {success:true, items:[...]} (paginé) ou tableau brut [...] (accounts, roles).
  */
 export function ReferenceSelect({
   source,
@@ -49,10 +58,12 @@ export function ReferenceSelect({
     const fetchItems = async () => {
       const url = SOURCE_MAP[source];
       if (!url) return;
-      const res = await apiFetch<{ items: ReferenceItem[] }>(`${url}?limit=100`);
+      const res = await apiFetch<{ items: ReferenceItem[] } | ReferenceItem[]>(`${url}?limit=100`);
       if (cancelled) return;
       if (res.success && res.data) {
-        setItems(res.data.items);
+        // Normaliser: réponse paginée {items} ou tableau brut
+        const itemsArray = Array.isArray(res.data) ? res.data : res.data.items;
+        setItems(itemsArray ?? []);
       } else {
         setError(res.error ?? "Impossible de charger la liste");
       }
