@@ -16,9 +16,11 @@ export interface ListParams {
   is_active?: boolean;
 }
 
-export interface CrudApiConfig {
+export interface CrudApiConfig<T = Record<string, unknown>> {
   tag: string;
   baseUrl: string;
+  /** Normalise une réponse tableau brut en pagination */
+  listAdapter?: (data: unknown) => Paginated<T>;
 }
 
 export interface QueryResult<Result> {
@@ -50,6 +52,8 @@ export interface CrudApiHooks<T> {
   useUpdateMutation: MutationHook<T, { id: number | string; body: Record<string, unknown> }>;
   useArchiveMutation: MutationHook<T, number | string>;
   useReactivateMutation: MutationHook<T, number | string>;
+  useActionMutation: MutationHook<T, { id: number | string; action: string; body?: Record<string, unknown> }>;
+  useCreateChildMutation: MutationHook<T, { id: number | string; path: string; body: Record<string, unknown> }>;
 }
 
 interface Identifiable {
@@ -61,7 +65,7 @@ interface Identifiable {
  * list / get / create / update / archive (soft-delete) / reactivate.
  * Chaque mutation invalide la liste pour rafraîchir les vues.
  */
-export function createCrudApi<T>({ tag, baseUrl }: CrudApiConfig): CrudApiHooks<T> {
+export function createCrudApi<T>({ tag, baseUrl, listAdapter }: CrudApiConfig<T>): CrudApiHooks<T> {
   const ns = `${baseUrl.replace(/-/g, "_")}`;
   const tagType = tag as never;
 
@@ -72,6 +76,8 @@ export function createCrudApi<T>({ tag, baseUrl }: CrudApiConfig): CrudApiHooks<
           url: `/${baseUrl}`,
           params: params ?? {},
         }),
+        transformResponse: (response: unknown) =>
+          listAdapter ? listAdapter(response) : (response as Paginated<T>),
         providesTags: (result) =>
           result
             ? [
@@ -123,6 +129,28 @@ export function createCrudApi<T>({ tag, baseUrl }: CrudApiConfig): CrudApiHooks<
           { type: tagType, id: "LIST" } as const,
         ],
       }),
+      [`${ns}Action`]: build.mutation<T, { id: number | string; action: string; body?: Record<string, unknown> }>({
+        query: ({ id, action, body }) => ({
+          url: `/${baseUrl}/${id}/${action}`,
+          method: "POST",
+          body,
+        }),
+        invalidatesTags: (_result, _error, { id }) => [
+          { type: tagType, id } as const,
+          { type: tagType, id: "LIST" } as const,
+        ],
+      }),
+      [`${ns}Child`]: build.mutation<T, { id: number | string; path: string; body: Record<string, unknown> }>({
+        query: ({ id, path, body }) => ({
+          url: `/${baseUrl}/${id}/${path}`,
+          method: "POST",
+          body,
+        }),
+        invalidatesTags: (_result, _error, { id }) => [
+          { type: tagType, id } as const,
+          { type: tagType, id: "LIST" } as const,
+        ],
+      }),
     }),
     overrideExisting: true,
   });
@@ -139,5 +167,7 @@ export function createCrudApi<T>({ tag, baseUrl }: CrudApiConfig): CrudApiHooks<
     useUpdateMutation: endpoints[`${ns}Update`].useMutation as unknown as CrudApiHooks<T>["useUpdateMutation"],
     useArchiveMutation: endpoints[`${ns}Archive`].useMutation as unknown as CrudApiHooks<T>["useArchiveMutation"],
     useReactivateMutation: endpoints[`${ns}Reactivate`].useMutation as unknown as CrudApiHooks<T>["useReactivateMutation"],
+    useActionMutation: endpoints[`${ns}Action`].useMutation as unknown as CrudApiHooks<T>["useActionMutation"],
+    useCreateChildMutation: endpoints[`${ns}Child`].useMutation as unknown as CrudApiHooks<T>["useCreateChildMutation"],
   };
 }
