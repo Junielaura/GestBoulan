@@ -15,6 +15,15 @@ export interface CrudAction<T> {
   label: string;
   kind?: "default" | "destructive";
   perm?: string;
+  /** Affichage conditionnel (ex. statut de la ligne) */
+  visible?: (row: T) => boolean;
+  /** Demander confirmation avant exécution */
+  confirm?: {
+    title: string;
+    description: string;
+    confirmText?: string;
+    destructive?: boolean;
+  };
   onClick: (row: T) => void;
 }
 
@@ -50,6 +59,20 @@ export interface CrudResourceConfig<T, TCreate = Record<string, unknown>, TUpdat
   extraActions?: CrudAction<T>[];
   detailPanel?: (row: T) => ReactNode;
   rowClick?: boolean;
+  /** "table" = bouton « Ajouter … » au-dessus du tableau (défaut des nouveaux modules) ; "header" = dans PageHeader */
+  actionsPlacement?: "header" | "table";
+  /** Active le mode DocumentFormDialog (en-tête + lignes) */
+  document?: DocumentConfig;
+  /** Normalise une réponse tableau brut en pagination */
+  listAdapter?: (data: unknown) => { items: T[]; total: number; page: number; limit: number };
+  /** Transitions de workflow déclaratives (actions de ligne) */
+  workflowActions?: WorkflowAction<T>[];
+  /** Mini-formulaires de création enfant (ex. résultats qualité, paiement facture) */
+  childCreateActions?: ChildCreateAction<T>[];
+  /** Défaut true ; false si pas de DELETE backend (emplacements, rôles, écritures…) */
+  archiveable?: boolean;
+  /** Défaut true ; false si pas de PUT backend */
+  editable?: boolean;
 }
 
 export interface CrudFormSchema<TCreate, TUpdate> {
@@ -64,7 +87,21 @@ export type CrudFormFieldKind =
   | "textarea"
   | "checkbox"
   | "date"
-  | "currency";
+  | "currency"
+  | "lines";
+
+export type CrudReferenceSource =
+  | "units"
+  | "product-categories"
+  | "raw-material-categories"
+  | "suppliers"
+  | "customers"
+  | "products"
+  | "raw-materials"
+  | "work-centers"
+  | "payment-methods"
+  | "recipes"
+  | "accounts";
 
 export interface CrudFormField {
   name: string;
@@ -78,10 +115,44 @@ export interface CrudFormField {
   options?: { value: string | number; label: string }[];
   /** Pour les selects alimentés par un référentiel */
   reference?: {
-    source: "units" | "product-categories" | "raw-material-categories";
+    source: CrudReferenceSource;
     labelKey: string;
     valueKey: string;
   };
   /** Valeur lue depuis le référentiel (ex. `unit.label`) pour l'édition */
   editValue?: (row: unknown) => string | number | null;
+}
+
+export interface WorkflowAction<T> {
+  /** Nom de l'action backend, ex. "send", "validate", "post" */
+  action: string;
+  label: string;
+  kind?: "default" | "destructive";
+  perm?: string;
+  confirm?: CrudAction<T>["confirm"];
+  visible?: (row: T) => boolean;
+}
+
+export interface ChildCreateAction<T> {
+  /** Sous-chemin backend, ex. "results", "pay", "versions" */
+  path: string;
+  label: string;
+  perm?: string;
+  dialogTitle: string;
+  fields: CrudFormField[];
+  defaultValues: () => Record<string, unknown>;
+  visible?: (row: T) => boolean;
+}
+
+export interface DocumentConfig {
+  /** Libellé d'une ligne, ex. "Ligne" */
+  lineLabel: string;
+  /** Colonnes de la grille de lignes */
+  lineFields: CrudFormField[];
+  /** Extrait les lignes depuis les valeurs du formulaire */
+  getLines: (values: Record<string, unknown>) => Record<string, unknown>[];
+  /** Réinjecte les lignes éditées dans les valeurs du formulaire */
+  setLines: (values: Record<string, unknown>, lines: Record<string, unknown>[]) => void;
+  /** Totaux calculés (ex. Total HT, TVA, TTC) */
+  computeTotals?: (lines: Record<string, unknown>[]) => { label: string; value: number }[];
 }
