@@ -34,6 +34,7 @@ interface ReferenceSelectProps {
   placeholder?: string;
   includeInactive?: boolean;
   required?: boolean;
+  disabled?: boolean;
 }
 
 /**
@@ -48,6 +49,7 @@ export function ReferenceSelect({
   placeholder = "— Sélectionner —",
   includeInactive = false,
   required = false,
+  disabled = false,
 }: ReferenceSelectProps) {
   const [items, setItems] = React.useState<ReferenceItem[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -107,6 +109,7 @@ export function ReferenceSelect({
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
       className={selectClass}
       required={required}
+      disabled={disabled}
     >
       <option value="">{placeholder}</option>
       {shown.map((item) => (
