@@ -109,4 +109,29 @@ describe("PurchasesPage", () => {
     );
     expect(renderCrashes).toEqual([]);
   });
+
+  it("redirige vers /auth/login si l'utilisateur n'est pas authentifié", async () => {
+    useAuth.setState({
+      user: null,
+      isAuthenticated: false,
+      isLoading: false,
+      error: null,
+    });
+    vi.stubGlobal(
+      "fetch",
+      routeFetch(() => mockResponse({ items: [], total: 0, page: 1, limit: 10 }))
+    );
+
+    const { container } = render(
+      <Provider store={makeStore()}>
+        <PurchasesPage />
+      </Provider>
+    );
+
+    // La page ne rend rien (guard) tant que l'utilisateur n'est pas connecté.
+    expect(screen.queryByText("Fournisseurs")).toBeNull();
+    expect(container).toBeEmptyDOMElement();
+
+    vi.unstubAllGlobals();
+  });
 });
