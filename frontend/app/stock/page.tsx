@@ -1,12 +1,15 @@
 "use client";
 
 import { ResourceCrudPage } from "@/components/shared/ResourceCrudPage";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { stockLocationsConfig, stockAdjustmentsConfig, inventoriesConfig } from "@/services/crud/configs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function StockPage() {
   return (
-    <Tabs defaultValue="locations">
+    <div className="space-y-4">
+      <BackToHomeButton />
+      <Tabs defaultValue="locations">
       <TabsList className="w-full">
         <TabsTrigger value="locations">Emplacements</TabsTrigger>
         <TabsTrigger value="adjustments">Ajustements</TabsTrigger>
@@ -22,5 +25,6 @@ export default function StockPage() {
         <ResourceCrudPage config={{ ...inventoriesConfig, embedded: true }} />
       </TabsContent>
     </Tabs>
+    </div>
   );
 }
