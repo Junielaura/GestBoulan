@@ -23,7 +23,6 @@ interface FormDialogProps<T> {
   onSubmit: (values: Record<string, unknown>) => Promise<void> | void;
   submitting?: boolean;
   error?: string | null;
-  isSubmitting?: boolean;
 }
 
 export function FormDialog<T>({
@@ -35,7 +34,6 @@ export function FormDialog<T>({
   onSubmit,
   submitting = false,
   error,
-  isSubmitting,
 }: FormDialogProps<T>) {
   const [values, setValues] = React.useState<Record<string, unknown>>(initialValues);
   const [localError, setLocalError] = React.useState<string | null>(null);
@@ -90,9 +88,9 @@ export function FormDialog<T>({
             <Button type="button" variant="outline" onClick={onClose}>
               Annuler
             </Button>
-            <Button type="submit" disabled={submitting || isSubmitting}>
-              {submitting || isSubmitting ? "Enregistrement…" : "Enregistrer"}
-            </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Enregistrement…" : "Enregistrer"}
+          </Button>
           </div>
         </form>
       </div>

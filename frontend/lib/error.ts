@@ -25,3 +25,29 @@ export const isConflictError = (err: unknown): boolean => {
   const code = e.data?.error?.code;
   return status === 409 || code === "STALE_VERSION" || code === "CONFLICT";
 };
+
+/**
+ * Extrait un message lisible depuis une erreur RTK Query (FetchBaseQueryError)
+ * ou une `Error` classique. Renvoie le message métier du backend si présent
+ * (`data.error.message` / `data.error.code`), sinon un libellé générique.
+ */
+export const extractApiError = (err: unknown): string => {
+  if (!err) return "Erreur lors de l'opération";
+  if (err instanceof Error) return err.message;
+  if (typeof err !== "object") return String(err);
+  const e = err as {
+    status?: number | string;
+    data?: {
+      error?: { code?: string; message?: string };
+      message?: string;
+    };
+  };
+  const data = e.data;
+  if (data?.error?.message) return data.error.message;
+  if (data?.error?.code) return data.error.code;
+  if (data?.message) return data.message;
+  if (typeof e.status === "number" || typeof e.status === "string") {
+    return `Erreur ${e.status}`;
+  }
+  return "Erreur lors de l'opération";
+};

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { usePermission, usePermissions } from "@/hooks/use-permission";
 import { createCrudApi } from "@/services/crud/crudApi";
 import { CrudResourceConfig, WorkflowAction, ChildCreateAction, FormDialogState } from "@/services/crud/types";
-import { isConflictError } from "@/lib/error";
+import { extractApiError, isConflictError } from "@/lib/error";
 
 interface ResourceCrudPageProps<T> {
   config: CrudResourceConfig<T>;
@@ -123,7 +123,7 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
         setFormState({ open: false, mode: "create" });
         setDetailState({ open: false });
       } else {
-        setMutationError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
+        setMutationError(extractApiError(err));
       }
       throw err;
     }
@@ -156,7 +156,7 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
       }
       setConfirmState({ open: false, mode: "archive" });
     } catch (err) {
-      setMutationError(err instanceof Error ? err.message : "Erreur lors de l'opération");
+      setMutationError(extractApiError(err));
     }
   };
 
@@ -176,7 +176,7 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
       await trigger({ id: childRow.id, path: action.path, body: values } as never).unwrap();
       setChildActionState({ open: false, action: null });
     } catch (err) {
-      setMutationError(err instanceof Error ? err.message : "Erreur lors de la création");
+      setMutationError(extractApiError(err));
     }
   };
 

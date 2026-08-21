@@ -12,7 +12,7 @@ interface Item {
 
 function makeFetchMock(responses: Record<string, { body: unknown; ok?: boolean; status?: number }>) {
   return vi.fn().mockImplementation((url: string | Request) => {
-    const u = String(url);
+    const u = url instanceof Request ? url.url : String(url);
     // Extract pathname (without query string) for precise matching
     const pathname = u.split("?")[0].replace(/^.*\/api/, "");
     const key = Object.keys(responses).find((k) => pathname === k);
@@ -81,9 +81,10 @@ describe("createCrudApi action / createChild / listAdapter", () => {
 
     await waitFor(() => expect(onAction).toHaveBeenCalled(), { timeout: 5000 });
 
-    const validateCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("/stock/adjustments/7/validate"));
+    const validateCall = fetchMock.mock.calls.find((c) => (c[0] instanceof Request ? c[0].url : String(c[0])).includes("/stock/adjustments/7/validate"));
     expect(validateCall).toBeDefined();
-    expect(validateCall?.[1].method).toBe("POST");
+    const validateReq = validateCall![0] as Request;
+    expect(validateReq.method).toBe("POST");
 
     vi.unstubAllGlobals();
   });
@@ -111,10 +112,11 @@ describe("createCrudApi action / createChild / listAdapter", () => {
 
     await waitFor(() => expect(onChild).toHaveBeenCalled());
 
-    const childCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("/recipes/3/versions"));
+    const childCall = fetchMock.mock.calls.find((c) => (c[0] instanceof Request ? c[0].url : String(c[0])).includes("/recipes/3/versions"));
     expect(childCall).toBeDefined();
-    expect(childCall?.[1].method).toBe("POST");
-    expect(JSON.parse(childCall?.[1].body as string)).toEqual({ note: "v2" });
+    const childReq = childCall![0] as Request;
+    expect(childReq.method).toBe("POST");
+    expect(await childReq.clone().json()).toEqual({ note: "v2" });
 
     vi.unstubAllGlobals();
   });
