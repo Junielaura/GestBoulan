@@ -304,7 +304,7 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
         columns={columns}
         data={data?.items ?? []}
         loading={isLoading}
-        error={isError ? (error as string) ?? "Erreur de chargement" : null}
+        error={isError ? extractApiError(error) : null}
         emptyMessage={`Aucun ${config.title.toLowerCase()}.`}
         page={page}
         total={data?.total}
