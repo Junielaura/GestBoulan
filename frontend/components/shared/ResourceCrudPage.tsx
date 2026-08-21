@@ -92,6 +92,27 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
     ? config.schema.create.fields.filter((f) => f.kind !== "lines")
     : config.schema.create.fields;
 
+  // Mappe la ressource CRUD vers le module d'audit du backend (noms irréguliers).
+  const AUDIT_MODULE_BY_RESOURCE: Record<string, string> = {
+    "accounting/accounts": "accounting",
+    "accounting/fiscal-years": "accounting",
+    "accounting/accounting-periods": "accounting",
+    "accounting/journal-entries": "accounting",
+    "billing/invoices": "invoices",
+    "billing/credit-notes": "credit-notes",
+    "sales/customers": "customers",
+    "sales/orders": "sales-orders",
+    "production/orders": "production",
+    "production/work-centers": "production",
+    "stock/adjustments": "stock",
+    "stock/inventories": "stock",
+    "stock/locations": "stock",
+    "quality/controls": "quality",
+    "quality/criteria": "quality",
+  };
+  const auditModule =
+    config.auditModule ?? AUDIT_MODULE_BY_RESOURCE[config.resource] ?? config.resource;
+
   const openCreate = () => {
     setMutationError(null);
     setFormState({ open: true, mode: "create" });
@@ -180,7 +201,12 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
     }
   };
 
+  const openDetail = (row: T) => setDetailState({ open: true, row });
+  const rowClick = config.rowClick ? openDetail : undefined;
+
   const extraActions: DataTableRowAction<T>[] = [];
+
+  extraActions.push({ label: "Détails", onClick: openDetail });
 
   if (canUpdate && config.editable !== false) {
     extraActions.push({ label: "Modifier", onClick: openEdit });
@@ -229,9 +255,6 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
   }
 
   const columns: DataTableColumn<T>[] = config.columns;
-
-  const openDetail = (row: T) => setDetailState({ open: true, row });
-  const rowClick = config.rowClick ? openDetail : undefined;
 
   const exportColumns = columns.map((c) => ({ header: c.header, key: c.key }));
   const exportRows = (data?.items ?? []).map((row) => {
@@ -405,12 +428,12 @@ export function ResourceCrudPage<T extends { id: number | string; is_active?: bo
         />
       )}
       {renderConfirmDialog()}
-      {config.rowClick && detailState.row && (
+      {detailState.open && detailState.row && (
         <DetailPanel
           open={detailState.open}
           onClose={() => setDetailState({ open: false })}
           title={config.labels.detail ?? config.title}
-          module={config.resource}
+          module={auditModule}
           entityId={detailState.row.id}
           fields={
             config.detailPanel

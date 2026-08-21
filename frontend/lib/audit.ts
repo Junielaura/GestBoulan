@@ -34,5 +34,5 @@ export const getAuditLogs = async (query: AuditQuery = {}): Promise<AuditEntry[]
   if (!res.success || !res.data) {
     return [];
   }
-  return res.data.items;
+  return res.data.items ?? [];
 };

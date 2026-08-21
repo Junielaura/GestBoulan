@@ -78,6 +78,8 @@ export interface CrudResourceConfig<T, TCreate = Record<string, unknown>, TUpdat
   archiveable?: boolean;
   /** Défaut true ; false si pas de PUT backend */
   editable?: boolean;
+  /** Module d'audit backend pour le panneau « Détails » (ex. "sales-orders"). Par défaut dérivé de `resource`. */
+  auditModule?: string;
   /** Rendu sans AppShell (pour pages à onglets) */
   embedded?: boolean;
 }

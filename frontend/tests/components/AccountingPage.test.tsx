@@ -122,6 +122,9 @@ function routeFetch(reverseResponse?: Response) {
           })
       );
     }
+    if (u.includes("/audit")) {
+      return Promise.resolve(mockResponse({ items: [] }));
+    }
     return Promise.resolve(journalEntriesResponse);
   });
 }
@@ -209,6 +212,46 @@ describe("AccountingPage", () => {
         screen.getByText("Cette écriture a déjà été contre-passée.")
       ).toBeInTheDocument();
     });
+
+    vi.unstubAllGlobals();
+  });
+
+  it("ouvre le panneau Détails depuis le menu Actions", async () => {
+    mockAuth(["accounting.read", "accounting.reverse"]);
+    vi.stubGlobal("fetch", routeFetch());
+
+    render(
+      <Provider store={makeStore()}>
+        <AccountingPage />
+      </Provider>
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Plan comptable" })
+      ).toBeInTheDocument();
+    });
+
+    const ecrituresTab = screen
+      .getAllByRole("tab", { name: /^(Plan comptable|Exercices.*périodes|Écritures)$/ })
+      .find((btn) => btn.textContent?.includes("Écritures"))!;
+    fireEvent.click(ecrituresTab);
+    fireEvent.focus(ecrituresTab);
+
+    await waitFor(() => {
+      expect(screen.getByText("EC-2026-0001")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Détails" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Historique")).toBeInTheDocument();
+    });
+    // Pas d'audit pour cette écriture dans le mock → message vide
+    expect(
+      screen.getByText("Aucune opération enregistrée pour cette fiche.")
+    ).toBeInTheDocument();
 
     vi.unstubAllGlobals();
   });
