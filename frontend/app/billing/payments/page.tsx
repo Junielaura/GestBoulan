@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { DataTable, type DataTableColumn } from "@/components/shared/DataTable";
 import { useRouteGuard } from "@/hooks/use-route-guard";
 import { billingApi, type Payment } from "@/services/api/billingApi";
@@ -53,6 +54,7 @@ export default function PaymentsPage() {
 
   return (
     <AppShell>
+      <BackToHomeButton />
       <PageHeader title="Paiements" description="Historique des paiements reçus et effectués" />
       <DataTable
         columns={columns}

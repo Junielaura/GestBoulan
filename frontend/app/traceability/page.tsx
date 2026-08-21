@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { useRouteGuard } from "@/hooks/use-route-guard";
 import { traceabilityApi } from "@/services/api/traceabilityApi";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -35,6 +36,7 @@ export default function TraceabilityPage() {
 
   return (
     <AppShell>
+      <BackToHomeButton />
       <PageHeader
         title="Traçabilité"
         description="Historique des lots et mouvements — de la matière au produit fini"

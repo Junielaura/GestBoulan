@@ -1,12 +1,15 @@
 "use client";
 
 import { ResourceCrudPage } from "@/components/shared/ResourceCrudPage";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { usersConfig, rolesConfig } from "@/services/crud/configs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function SettingsPage() {
   return (
-    <Tabs defaultValue="users">
+    <div className="space-y-4">
+      <BackToHomeButton />
+      <Tabs defaultValue="users">
       <TabsList className="w-full">
         <TabsTrigger value="users">Utilisateurs</TabsTrigger>
         <TabsTrigger value="roles">Rôles</TabsTrigger>
@@ -18,5 +21,6 @@ export default function SettingsPage() {
         <ResourceCrudPage config={{ ...rolesConfig, embedded: true }} />
       </TabsContent>
     </Tabs>
+    </div>
   );
 }

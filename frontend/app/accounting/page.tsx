@@ -1,12 +1,15 @@
 "use client";
 
 import { ResourceCrudPage } from "@/components/shared/ResourceCrudPage";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { accountsConfig, fiscalYearsConfig, accountingPeriodsConfig, journalEntriesConfig } from "@/services/crud/configs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function AccountingPage() {
   return (
-    <Tabs defaultValue="accounts">
+    <div className="space-y-4">
+      <BackToHomeButton />
+      <Tabs defaultValue="accounts">
       <TabsList className="w-full">
         <TabsTrigger value="accounts">Plan comptable</TabsTrigger>
         <TabsTrigger value="entries">Écritures</TabsTrigger>
@@ -31,5 +34,6 @@ export default function AccountingPage() {
         </div>
       </TabsContent>
     </Tabs>
+    </div>
   );
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import { ResourceCrudPage } from "@/components/shared/ResourceCrudPage";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { qualityCriteriaConfig, qualityControlsConfig } from "@/services/crud/configs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function QualityPage() {
   return (
-    <Tabs defaultValue="criteria">
+    <div className="space-y-4">
+      <BackToHomeButton />
+      <Tabs defaultValue="criteria">
       <TabsList className="w-full">
         <TabsTrigger value="criteria">Critères</TabsTrigger>
         <TabsTrigger value="controls">Contrôles</TabsTrigger>
@@ -18,5 +21,6 @@ export default function QualityPage() {
         <ResourceCrudPage config={{ ...qualityControlsConfig, embedded: true }} />
       </TabsContent>
     </Tabs>
+    </div>
   );
 }

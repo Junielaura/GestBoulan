@@ -1,12 +1,15 @@
 "use client";
 
 import { ResourceCrudPage } from "@/components/shared/ResourceCrudPage";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { workCentersConfig, productionOrdersConfig } from "@/services/crud/configs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function ProductionPage() {
   return (
-    <Tabs defaultValue="orders">
+    <div className="space-y-4">
+      <BackToHomeButton />
+      <Tabs defaultValue="orders">
       <TabsList className="w-full">
         <TabsTrigger value="orders">Ordres de fabrication</TabsTrigger>
         <TabsTrigger value="work-centers">Postes de travail</TabsTrigger>
@@ -18,5 +21,6 @@ export default function ProductionPage() {
         <ResourceCrudPage config={{ ...workCentersConfig, embedded: true }} />
       </TabsContent>
     </Tabs>
+    </div>
   );
 }

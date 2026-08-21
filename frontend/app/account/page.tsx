@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { useRouteGuard } from "@/hooks/use-route-guard";
 import { authApi } from "@/services/api/authApi";
 
@@ -45,6 +46,7 @@ export default function AccountPage() {
 
   return (
     <AppShell>
+      <BackToHomeButton />
       <PageHeader title="Profil" description="Vos informations et sécurité du compte" />
 
       <div className="grid gap-6 lg:grid-cols-2">

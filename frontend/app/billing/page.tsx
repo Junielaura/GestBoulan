@@ -1,12 +1,15 @@
 "use client";
 
 import { ResourceCrudPage } from "@/components/shared/ResourceCrudPage";
+import { BackToHomeButton } from "@/components/shared/BackToHomeButton";
 import { paymentMethodsConfig, invoicesConfig, creditNotesConfig } from "@/services/crud/configs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function BillingPage() {
   return (
-    <Tabs defaultValue="invoices">
+    <div className="space-y-4">
+      <BackToHomeButton />
+      <Tabs defaultValue="invoices">
       <TabsList className="w-full">
         <TabsTrigger value="invoices">Factures</TabsTrigger>
         <TabsTrigger value="credit-notes">Avoirs</TabsTrigger>
@@ -22,5 +25,6 @@ export default function BillingPage() {
         <ResourceCrudPage config={{ ...paymentMethodsConfig, embedded: true }} />
       </TabsContent>
     </Tabs>
+    </div>
   );
 }
