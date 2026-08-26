@@ -35,21 +35,12 @@ export function ForgotPasswordForm() {
         </div>
       )}
 
-      {forgot.resetToken && (
-        <div className="p-3.5 bg-brand/10 border border-brand/30 rounded-lg">
-          <p className="text-sm text-brand-hover">
-            Un lien de réinitialisation a été généré. Copiez le code suivant et suivez le
-            lien de réinitialisation :
+      {forgot.success && (
+        <div className="p-3.5 bg-green-50 border border-green-200 rounded-lg">
+          <p className="text-sm text-green-700">
+            Si un compte est associé à cet email, un lien de réinitialisation
+            sécurisé lui a été envoyé. Vérifiez votre boîte de réception.
           </p>
-          <p className="mt-2 text-xs font-mono text-gray-700 break-all select-all">
-            {forgot.resetToken}
-          </p>
-          <a
-            href={`/auth/reset-password?token=${encodeURIComponent(forgot.resetToken)}`}
-            className="mt-2 inline-block text-sm text-brand hover:text-brand-hover font-medium"
-          >
-            Réinitialiser mon mot de passe
-          </a>
         </div>
       )}
 

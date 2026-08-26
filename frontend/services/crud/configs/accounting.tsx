@@ -232,7 +232,7 @@ export const accountingPeriodsConfig: CrudResourceConfig<AccountingPeriod> = {
     return { items, total: items.length, page: 1, limit: items.length };
   },
   workflowActions: [
-    { action: "close", label: "Clôturer", kind: "default", perm: "accounting.close_period", confirm: { title: "Clôturer la période", description: "Confirmer la clôture ?", confirmText: "Clôturer" } },
+    { action: "close", label: "Clôturer", kind: "default", perm: "accounting.close_period", visible: (row) => !row.is_closed, confirm: { title: "Clôturer la période", description: "Confirmer la clôture ?", confirmText: "Clôturer" } },
   ],
   archiveable: false,
 };
@@ -346,8 +346,8 @@ export const journalEntriesConfig: CrudResourceConfig<JournalEntry> = {
     },
   },
   workflowActions: [
-    { action: "post", label: "Valider", kind: "default", perm: "accounting.validate", confirm: { title: "Valider l'écriture", description: "Confirmer la validation ?", confirmText: "Valider" } },
-    { action: "cancel", label: "Annuler", kind: "destructive", perm: "accounting.cancel", confirm: { title: "Annuler l'écriture", description: "Annuler l'écriture ?", confirmText: "Annuler", destructive: true } },
-    { action: "reverse", label: "Contre-passer", kind: "destructive", perm: "accounting.reverse", confirm: { title: "Contre-passer", description: "Créer une écriture de contre-passation ?", confirmText: "Contre-passer", destructive: true } },
+    { action: "post", label: "Valider", kind: "default", perm: "accounting.validate", visible: (row) => row.status === "brouillon", confirm: { title: "Valider l'écriture", description: "Confirmer la validation ?", confirmText: "Valider" } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "accounting.cancel", visible: (row) => row.status === "postee", confirm: { title: "Annuler l'écriture", description: "Annuler l'écriture ?", confirmText: "Annuler", destructive: true } },
+    { action: "reverse", label: "Contre-passer", kind: "destructive", perm: "accounting.reverse", visible: (row) => row.status === "postee", confirm: { title: "Contre-passer", description: "Créer une écriture de contre-passation ?", confirmText: "Contre-passer", destructive: true } },
   ],
 };

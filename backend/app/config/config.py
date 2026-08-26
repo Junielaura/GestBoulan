@@ -19,6 +19,10 @@ class BaseConfig:
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "120 per minute")
+    ACCOUNTING_SALES_CODE = os.getenv("ACCOUNTING_SALES_CODE", "700")
+    ACCOUNTING_PURCHASE_CODE = os.getenv("ACCOUNTING_PURCHASE_CODE", "601")
+    ACCOUNTING_BANK_CODE = os.getenv("ACCOUNTING_BANK_CODE", "512")
+    ACCOUNTING_EXPENSE_CODE = os.getenv("ACCOUNTING_EXPENSE_CODE", "600")
     SWAGGER = {"title": "GestBoulan API", "version": "1.0.0", "openapi": "3.0.0"}
 
 

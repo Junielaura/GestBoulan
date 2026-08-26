@@ -264,3 +264,18 @@ def test_fefo_lots_order_by_expiry(app):
             db.session.refresh(b)
         batch_ids = [b.id for b, _q in lots]
         assert batch_ids == [batch_old.id, batch_new.id]
+
+
+def test_receive_rejects_non_positive_quantity(app):
+    from app.errors.exceptions import ValidationError
+
+    with app.app_context():
+        loc_id = _unique_location(app)
+        mid = _material(app)
+    with pytest.raises(ValidationError):
+        stock_service.receive_stock_from_receipt(
+            receipt_id=1,
+            reference="REC-NEG",
+            items=[{"material_id": mid, "quantity": Decimal("-5"), "unit_cost": Decimal("900")}],
+            location_id=loc_id,
+        )

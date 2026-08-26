@@ -211,37 +211,49 @@ def record_result(control_id, data):
     return ctl
 
 
-def finalize_control(control_id, user_id=None):
+def finalize_control(control_id, user_id=None, decision=None):
     ctl = _get_control_or_404(control_id)
     if ctl.status != QualityControlStatus.DRAFT:
         raise ConflictError(
             "Seul un controle brouillon peut etre finalise.",
             code="CONTROL_NOT_FINALISABLE",
         )
-    expected = set(ctl.criterion_ids or [])
-    recorded = {r.criterion_id for r in ctl.results}
-    if expected != recorded:
-        raise ValidationError(
-            "Tous les criteres doivent avoir un resultat avant finalisation.",
-            code="MISSING_RESULTS",
-        )
-    overall = ctl.compute_overall()
+    if decision is None:
+        expected = set(ctl.criterion_ids or [])
+        recorded = {r.criterion_id for r in ctl.results}
+        if expected != recorded:
+            raise ValidationError(
+                "Tous les criteres doivent avoir un resultat avant finalisation.",
+                code="MISSING_RESULTS",
+            )
+        overall = ctl.compute_overall()
+    else:
+        overall = QualityResultStatus(decision)
+
     ctl.overall_status = overall
     ctl.status = QualityControlStatus.FINALISED
 
     if ctl.target_type == QualityTargetType.BATCH and ctl.batch_id is not None:
-        if overall == QualityResultStatus.NON_CONFORME:
-            stock_service.block_batch(ctl.batch_id, reason=f"QC {ctl.reference} non conforme", user_id=user_id)
+        if overall in (QualityResultStatus.NON_CONFORME, QualityResultStatus.PARTIELLEMENT_CONFORME):
+            stock_service.block_batch(
+                ctl.batch_id,
+                reason=f"QC {ctl.reference} {overall.value}",
+                user_id=user_id,
+            )
             try:
                 traceability_service.impact_of_blocked_batch(
                     ctl.batch_id, apply=True,
-                    reason=f"QC {ctl.reference} non conforme",
+                    reason=f"QC {ctl.reference} {overall.value}",
                     user_id=user_id,
                 )
             except ValidationError:
                 pass
         else:
-            stock_service.release_batch(ctl.batch_id, reason=f"QC {ctl.reference} {overall.value}", user_id=user_id)
+            stock_service.release_batch(
+                ctl.batch_id,
+                reason=f"QC {ctl.reference} {overall.value}",
+                user_id=user_id,
+            )
 
     audit("finalize", "quality", "QualityControl", ctl.id,
           new_values={"overall": overall.value, "user_id": user_id})

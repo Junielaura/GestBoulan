@@ -30,8 +30,9 @@ def test_receipt_increases_stock(client, app, auth_headers):
         "items": [{"raw_material_id": rm_id, "quantity": 10, "unit_price": 900}],
     }, headers=headers).get_json()
     po_id = po["id"]
-    admin = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"}).get_json()["access_token"]
-    AH = {"Authorization": f"Bearer {admin}"}
+    # L'envoi (purchase.validate) est réservé au directeur (admin exclu — M4, §7/§23).
+    directeur = client.post("/api/v1/auth/login", json={"identifier": "directeur", "password": "Directeur@123456"}).get_json()["access_token"]
+    AH = {"Authorization": f"Bearer {directeur}"}
     client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=AH)
     po_item_id = client.get(f"/api/v1/purchase-orders/{po_id}", headers=headers).get_json()["items"][0]["id"]
     receipt = client.post("/api/v1/goods-receipts", json={
@@ -65,8 +66,9 @@ def test_receipt_zero_quantity_rejected_422(client, app, auth_headers):
         "items": [{"raw_material_id": rm_id, "quantity": 10, "unit_price": 900}],
     }, headers=headers).get_json()
     po_id = po["id"]
-    admin = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"}).get_json()["access_token"]
-    AH = {"Authorization": f"Bearer {admin}"}
+    # L'envoi (purchase.validate) est réservé au directeur (admin exclu — M4, §7/§23).
+    directeur = client.post("/api/v1/auth/login", json={"identifier": "directeur", "password": "Directeur@123456"}).get_json()["access_token"]
+    AH = {"Authorization": f"Bearer {directeur}"}
     client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=AH)
     po_item_id = client.get(f"/api/v1/purchase-orders/{po_id}", headers=headers).get_json()["items"][0]["id"]
     resp = client.post("/api/v1/goods-receipts", json={

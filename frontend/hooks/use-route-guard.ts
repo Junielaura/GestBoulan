@@ -3,9 +3,10 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/store/authStore";
+import type { Permission } from "@/lib/rbac";
 
 interface UseRouteGuardOptions {
-  permission?: string;
+  permission?: Permission;
 }
 
 export function useRouteGuard({ permission }: UseRouteGuardOptions = {}) {

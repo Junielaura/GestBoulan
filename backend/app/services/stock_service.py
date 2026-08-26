@@ -239,6 +239,8 @@ def receive_stock_from_receipt(receipt_id, reference, items, location_id):
     for item in items:
         material_id = item["material_id"]
         quantity = Decimal(item["quantity"])
+        if quantity <= 0:
+            raise ValidationError("La quantité reçue doit être positive.", code="VALIDATION_ERROR")
         unit_cost = item.get("unit_cost")
         batch = create_batch(material_id, location_id)
         movements.append(
@@ -371,6 +373,115 @@ def fefo_lots(material_id):
         .all()
     )
     return [(b, batch_qty(b.id)) for b in batches]
+
+
+def product_fefo_lots(product_id):
+    """Lots de produits finis disponibles (non bloqués), triés FEFO."""
+    batches = (
+        StockBatch.query
+        .filter(StockBatch.product_id == product_id, StockBatch.is_active.is_(True), StockBatch.blocked.is_(False))
+        .order_by(StockBatch.expiry_date.asc().nullslast())
+        .all()
+    )
+    return [(b, batch_qty(b.id)) for b in batches]
+
+
+def reserve_product_for_order(order):
+    """Réserve le stock (mouvement RESERVATION OUT) par lot FEFO pour chaque ligne.
+
+    La réservation bloque physiquement le stock disponible ; elle est libérée
+    soit à l'expédition (ship_product_for_delivery), soit à l'annulation
+    (release_reservation_for_order).
+    """
+    for item in order.items:
+        remaining = Decimal(item.quantity)
+        if remaining <= 0:
+            continue
+        lots = product_fefo_lots(item.product_id)
+        if not lots:
+            raise ConflictError(
+                f"Aucun lot disponible pour le produit {item.product_id}.",
+                code="INSUFFICIENT_STOCK",
+            )
+        for batch, available in lots:
+            if remaining <= 0:
+                break
+            take = min(remaining, Decimal(available))
+            if take <= 0:
+                continue
+            _lock_batch(batch.id)
+            if batch.blocked:
+                raise ConflictError(
+                    f"Impossible de réserver le lot {batch.id} : il est bloqué.",
+                    code="BATCH_BLOCKED",
+                )
+            if batch_qty(batch.id) < take:
+                raise ConflictError(f"Stock insuffisant pour le produit {item.product_id}.", code="INSUFFICIENT_STOCK")
+            _insert_movement(
+                batch.id, StockMovementDirection.OUT, StockMovementType.RESERVATION,
+                take, reference=order.reference,
+            )
+            remaining -= take
+        if remaining > 0:
+            raise ConflictError(f"Stock insuffisant pour le produit {item.product_id}.", code="INSUFFICIENT_STOCK")
+    db.session.flush()
+    audit("reserve", "stock", "SalesOrder", order.id, new_values={"reference": order.reference})
+
+
+def release_reservation_for_order(order):
+    """Libère la réservation (mouvement RESERVATION IN) pour une commande annulée."""
+    movements = StockMovement.query.filter_by(
+        movement_type=StockMovementType.RESERVATION,
+        reference=order.reference,
+        direction=StockMovementDirection.OUT,
+    ).all()
+    for m in movements:
+        _insert_movement(
+            m.batch_id, StockMovementDirection.IN, StockMovementType.RESERVATION,
+            m.quantity, reference=order.reference, notes="annulation",
+        )
+    db.session.flush()
+    audit("release_reservation", "stock", "SalesOrder", order.id, new_values={"reference": order.reference})
+
+
+def ship_product_for_delivery(delivery):
+    """Sortie de stock réelle (mouvement SALE OUT) à l'expédition + libération de la réservation."""
+    for item in delivery.items:
+        so_item = item.sales_order_item
+        if so_item is None:
+            continue
+        qty = Decimal(item.quantity)
+        if qty <= 0:
+            continue
+        lots = product_fefo_lots(so_item.product_id)
+        if not lots:
+            raise ConflictError(
+                f"Aucun lot disponible pour le produit {so_item.product_id}.",
+                code="INSUFFICIENT_STOCK",
+            )
+        remaining = qty
+        for batch, available in lots:
+            if remaining <= 0:
+                break
+            take = min(remaining, Decimal(available))
+            if take <= 0:
+                continue
+            _lock_batch(batch.id)
+            if batch.blocked:
+                raise ConflictError(f"Impossible d'expédier le lot {batch.id} : il est bloqué.", code="BATCH_BLOCKED")
+            if batch_qty(batch.id) < take:
+                raise ConflictError(f"Stock insuffisant pour le produit {so_item.product_id}.", code="INSUFFICIENT_STOCK")
+            _insert_movement(
+                batch.id, StockMovementDirection.OUT, StockMovementType.SALE,
+                take, reference=delivery.reference,
+            )
+            remaining -= take
+        if remaining > 0:
+            raise ConflictError(f"Stock insuffisant pour le produit {so_item.product_id}.", code="INSUFFICIENT_STOCK")
+    if delivery.sales_order is not None:
+        release_reservation_for_order(delivery.sales_order)
+    db.session.flush()
+    audit("ship", "stock", "Delivery", delivery.id, new_values={"reference": delivery.reference})
 
 
 def block_batch(batch_id, reason=None, user_id=None):

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
+from flask import current_app
 from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy import func, case
 
@@ -19,6 +20,14 @@ from app.schemas.accounting import (
 )
 from app.models.purchasing import PurchaseOrder, PurchaseOrderStatus
 from app.models.stock import StockAdjustment
+
+
+def _default_account_code(config_key, fallback):
+    """Lit un code de compte comptable depuis la configuration, avec repli."""
+    try:
+        return current_app.config.get(config_key, fallback)
+    except RuntimeError:
+        return fallback
 
 
 class AccountingService:
@@ -758,8 +767,8 @@ class AccountingService:
 
     @staticmethod
     def generate_entry_from_invoice(invoice_id):
-        """Automated journal entry generation from a sales invoice."""
-        from app.models.billing import Invoice, InvoiceStatus
+        """Génère et poste l'écriture comptable d'une facture (client OU fournisseur)."""
+        from app.models.billing import Invoice, InvoiceStatus, InvoiceType
 
         invoice = db.session.get(Invoice, invoice_id)
         if not invoice:
@@ -768,34 +777,30 @@ class AccountingService:
         if invoice.status in (InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED):
             return {"error": "La facture doit être émise avant génération de l'écriture"}, 400
 
-        # Get the journal for sales
+        if invoice.invoice_type == InvoiceType.FOURNISSEUR:
+            return AccountingService._entry_from_supplier_invoice(invoice)
+        return AccountingService._entry_from_customer_invoice(invoice)
+
+    @staticmethod
+    def _entry_from_customer_invoice(invoice):
         journal = Journal.query.filter_by(journal_type=JournalType.SALES).first()
         if not journal:
             return {"error": "Aucun journal de ventes configuré"}, 404
 
-        # Get the accounting period
         period = AccountingPeriod.query.filter_by(is_closed=False).order_by(
             AccountingPeriod.number.desc()
         ).first()
         if not period:
             return {"error": "Aucune période comptable ouverte"}, 400
 
-        # Find the customer account
-        customer_acc = CustomerAccount.query.filter_by(
-            customer_id=invoice.customer_id
-        ).first()
-        if not customer_acc:
-            return {"error": "Aucun compte client configuré"}, 404
+        customer_account_id = AccountingService._ensure_customer_account(invoice.customer_id)
 
-        # Find a revenue account
         revenue_acc = Account.query.filter(
-            Account.account_type == AccountType.REVENUE,
-            Account.is_active == True,
+            Account.account_type == AccountType.REVENUE, Account.is_active == True
         ).first()
-
         if not revenue_acc:
             revenue_acc = Account(
-                code="700",
+                code=_default_account_code("ACCOUNTING_SALES_CODE", "700"),
                 name="Ventes de marchandises",
                 account_type=AccountType.REVENUE,
             )
@@ -805,7 +810,7 @@ class AccountingService:
         total_amount = float(invoice.total_amount or 0)
         lines = [
             {
-                "account_id": customer_acc.account_id,
+                "account_id": customer_account_id,
                 "debit": total_amount,
                 "credit": 0,
                 "narration": f"Facture {invoice.reference} - Vente de marchandises",
@@ -817,7 +822,91 @@ class AccountingService:
                 "narration": f"Revenus de vente - Facture {invoice.reference}",
             },
         ]
+        return AccountingService._post_invoice_entry(invoice, journal, period, lines)
 
+    @staticmethod
+    def _entry_from_supplier_invoice(invoice):
+        journal = Journal.query.filter_by(journal_type=JournalType.PURCHASE).first()
+        if not journal:
+            return {"error": "Aucun journal d'achats configuré"}, 404
+
+        period = AccountingPeriod.query.filter_by(is_closed=False).order_by(
+            AccountingPeriod.number.desc()
+        ).first()
+        if not period:
+            return {"error": "Aucune période comptable ouverte"}, 400
+
+        supplier_account_id = AccountingService._ensure_supplier_account(invoice.supplier_id)
+
+        purchase_acc = Account.query.filter(
+            Account.account_type == AccountType.EXPENSE, Account.is_active == True
+        ).first()
+        if not purchase_acc:
+            purchase_acc = Account(
+                code=_default_account_code("ACCOUNTING_PURCHASE_CODE", "601"),
+                name="Achats de marchandises",
+                account_type=AccountType.EXPENSE,
+            )
+            db.session.add(purchase_acc)
+            db.session.flush()
+
+        total_amount = float(invoice.total_amount or 0)
+        lines = [
+            {
+                "account_id": purchase_acc.id,
+                "debit": total_amount,
+                "credit": 0,
+                "narration": f"Facture fournisseur {invoice.reference} - Achats",
+            },
+            {
+                "account_id": supplier_account_id,
+                "debit": 0,
+                "credit": total_amount,
+                "narration": f"Dette fournisseur - Facture {invoice.reference}",
+            },
+        ]
+        return AccountingService._post_invoice_entry(invoice, journal, period, lines)
+
+    @staticmethod
+    def _ensure_customer_account(customer_id):
+        ca = CustomerAccount.query.filter_by(customer_id=customer_id).first()
+        if ca:
+            return ca.account_id
+        from app.models.sales import Customer
+        customer = db.session.get(Customer, customer_id)
+        code = f"411-{getattr(customer, 'code', None) or customer_id}"
+        acc = Account.query.filter_by(code=code).first()
+        if not acc:
+            name = f"Client {getattr(customer, 'name', None) or customer_id}"
+            acc = Account(code=code, name=name, account_type=AccountType.ASSET, is_active=True)
+            db.session.add(acc)
+            db.session.flush()
+        ca = CustomerAccount(customer_id=customer_id, account_id=acc.id, is_primary=True)
+        db.session.add(ca)
+        db.session.flush()
+        return acc.id
+
+    @staticmethod
+    def _ensure_supplier_account(supplier_id):
+        sa = SupplierAccount.query.filter_by(supplier_id=supplier_id).first()
+        if sa:
+            return sa.account_id
+        from app.models.purchasing import Supplier
+        supplier = db.session.get(Supplier, supplier_id)
+        code = f"401-{getattr(supplier, 'code', None) or supplier_id}"
+        acc = Account.query.filter_by(code=code).first()
+        if not acc:
+            name = f"Fournisseur {getattr(supplier, 'raison_sociale', None) or getattr(supplier, 'name', None) or supplier_id}"
+            acc = Account(code=code, name=name, account_type=AccountType.LIABILITY, is_active=True)
+            db.session.add(acc)
+            db.session.flush()
+        sa = SupplierAccount(supplier_id=supplier_id, account_id=acc.id, is_primary=True)
+        db.session.add(sa)
+        db.session.flush()
+        return acc.id
+
+    @staticmethod
+    def _post_invoice_entry(invoice, journal, period, lines):
         entry_data = {
             "period_id": period.id,
             "journal_id": journal.id,
@@ -825,20 +914,138 @@ class AccountingService:
             "entry_date": invoice.issue_date or datetime.utcnow(),
             "lines": lines,
         }
-
         result = AccountingService.create_journal_entry(entry_data)
         if isinstance(result, tuple) and result[1] != 201:
             return result
-
         entry_id = result[0]["id"]
         post_result = AccountingService.post_journal_entry(entry_id)
         if isinstance(post_result, tuple) and post_result[1] != 200:
             return post_result
-
         return {
             "message": "Écriture comptable générée et postée depuis la facture",
             "entry_id": entry_id,
-            "invoice_id": invoice_id,
+            "invoice_id": invoice.id,
+        }, 201
+
+    @staticmethod
+    def generate_entry_from_payment(payment_id):
+        """Génère et poste l'écriture de règlement d'un paiement (client OU fournisseur)."""
+        from app.models.billing import Payment, Invoice, InvoiceType
+
+        payment = db.session.get(Payment, payment_id)
+        if not payment:
+            return {"error": "Paiement introuvable"}, 404
+        invoice = db.session.get(Invoice, payment.invoice_id)
+        if not invoice:
+            return {"error": "Facture introuvable"}, 404
+
+        period = AccountingPeriod.query.filter_by(is_closed=False).order_by(
+            AccountingPeriod.number.desc()
+        ).first()
+        if not period:
+            return {"error": "Aucune période comptable ouverte"}, 400
+
+        pay_account = AccountingService._resolve_payment_account(payment.payment_method_id)
+        if pay_account is None:
+            return {"error": "Aucun compte de règlement (banque/caisse) configuré"}, 400
+
+        if invoice.invoice_type == InvoiceType.FOURNISSEUR:
+            return AccountingService._post_supplier_payment_entry(invoice, payment, period, pay_account)
+        return AccountingService._post_customer_payment_entry(invoice, payment, period, pay_account)
+
+    @staticmethod
+    def _resolve_payment_account(payment_method_id):
+        from app.models.billing import PaymentMethod, PaymentMethodType
+        pm = db.session.get(PaymentMethod, payment_method_id)
+        is_cash = pm is not None and pm.code == PaymentMethodType.ESPECE.value
+        pay_type = AccountType.CASH if is_cash else AccountType.ASSET
+        pay_acc = Account.query.filter(
+            Account.account_type == pay_type, Account.is_active == True
+        ).first()
+        if not pay_acc:
+            pay_acc = Account.query.filter(
+                Account.account_type == AccountType.ASSET, Account.is_active == True
+            ).first()
+        if not pay_acc:
+            pay_acc = Account(
+                code=_default_account_code("ACCOUNTING_BANK_CODE", "512"),
+                name="Banque - Compte courant",
+                account_type=AccountType.ASSET,
+            )
+            db.session.add(pay_acc)
+            db.session.flush()
+        return pay_acc.id
+
+    @staticmethod
+    def _post_customer_payment_entry(invoice, payment, period, pay_account):
+        customer_account_id = AccountingService._ensure_customer_account(invoice.customer_id)
+        amount = float(payment.amount or 0)
+        journal = Journal.query.filter_by(journal_type=JournalType.BANK).first() \
+            or Journal.query.filter_by(journal_type=JournalType.CASH).first() \
+            or Journal.query.filter_by(journal_type=JournalType.GENERAL).first()
+        if not journal:
+            return {"error": "Aucun journal de règlement configuré"}, 404
+        lines = [
+            {
+                "account_id": pay_account,
+                "debit": amount,
+                "credit": 0,
+                "narration": f"Règlement facture {invoice.reference}",
+            },
+            {
+                "account_id": customer_account_id,
+                "debit": 0,
+                "credit": amount,
+                "narration": f"Diminution de la créance - Facture {invoice.reference}",
+            },
+        ]
+        return AccountingService._post_payment_entry(invoice, payment, period, journal, lines)
+
+    @staticmethod
+    def _post_supplier_payment_entry(invoice, payment, period, pay_account):
+        supplier_account_id = AccountingService._ensure_supplier_account(invoice.supplier_id)
+        amount = float(payment.amount or 0)
+        journal = Journal.query.filter_by(journal_type=JournalType.BANK).first() \
+            or Journal.query.filter_by(journal_type=JournalType.CASH).first() \
+            or Journal.query.filter_by(journal_type=JournalType.GENERAL).first()
+        if not journal:
+            return {"error": "Aucun journal de règlement configuré"}, 404
+        lines = [
+            {
+                "account_id": supplier_account_id,
+                "debit": amount,
+                "credit": 0,
+                "narration": f"Règlement facture fournisseur {invoice.reference}",
+            },
+            {
+                "account_id": pay_account,
+                "debit": 0,
+                "credit": amount,
+                "narration": f"Sortie de trésorerie - Facture {invoice.reference}",
+            },
+        ]
+        return AccountingService._post_payment_entry(invoice, payment, period, journal, lines)
+
+    @staticmethod
+    def _post_payment_entry(invoice, payment, period, journal, lines):
+        entry_data = {
+            "period_id": period.id,
+            "journal_id": journal.id,
+            "description": f"Règlement facture {invoice.reference}",
+            "entry_date": payment.payment_date or datetime.utcnow(),
+            "lines": lines,
+        }
+        result = AccountingService.create_journal_entry(entry_data)
+        if isinstance(result, tuple) and result[1] != 201:
+            return result
+        entry_id = result[0]["id"]
+        post_result = AccountingService.post_journal_entry(entry_id)
+        if isinstance(post_result, tuple) and post_result[1] != 200:
+            return post_result
+        return {
+            "message": "Écriture de règlement générée et postée",
+            "entry_id": entry_id,
+            "payment_id": payment.id,
         }, 201
 
     @staticmethod
@@ -881,7 +1088,7 @@ class AccountingService:
                 )
 
             expense_data = ExpenseAccountCreateSchema().load({
-                "code": "600",
+                "code": _default_account_code("ACCOUNTING_EXPENSE_CODE", "600"),
                 "name": f"Divers - {expense.name}",
                 "account_type": "DEPENSE",
             })

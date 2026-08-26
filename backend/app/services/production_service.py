@@ -262,6 +262,15 @@ def to_quality_order(order_id):
     order.status = ProductionOrderStatus.CONTROLE_QUALITE
     audit("to_quality", "production", "ProductionOrder", order.id, new_values={"status": order.status.value})
     db.session.commit()
+    # Création automatique d'un contrôle qualité pour chaque lot produit
+    from app.services import quality_service
+    for out in order.outputs:
+        if out.batch_id is not None:
+            quality_service.create_control({
+                "target_type": "BATCH",
+                "batch_id": out.batch_id,
+                "criterion_ids": [],
+            })
     return order
 
 
@@ -380,6 +389,7 @@ def produce(order_id, items):
         )
         batch.production_order_id = order.id
         batch.reference = _next_product_lot_ref(product_id)
+        batch.blocked = True
         stock_service._insert_movement(
             batch.id, stock_service.StockMovementDirection.IN,
             stock_service.StockMovementType.PRODUCTION_OUTPUT, qty,
@@ -424,7 +434,10 @@ _WINDOWS = {
     "today": lambda base: (base, base),
     "tomorrow": lambda base: (base + timedelta(days=1), base + timedelta(days=1)),
     "week": lambda base: (base, base + timedelta(days=7)),
-    "month": lambda base: (base, base + timedelta(days=30)),
+    "month": lambda base: (
+        base.replace(day=1),
+        (base.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1),
+    ),
 }
 
 

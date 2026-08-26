@@ -59,9 +59,9 @@ class SalesOrderItemSchema(Schema):
         unknown = EXCLUDE
 
     product_id = fields.Integer(required=True)
-    quantity = fields.Decimal(required=True, as_string=True)
-    unit_price = fields.Decimal(required=True, as_string=True)
-    discount_percent = fields.Decimal(required=False, as_string=True, load_default=0)
+    quantity = fields.Decimal(required=True, as_string=True, validate=validate.Range(min=0))
+    unit_price = fields.Decimal(required=True, as_string=True, validate=validate.Range(min=0))
+    discount_percent = fields.Decimal(required=False, as_string=True, load_default=0, validate=validate.Range(min=0, max=100))
 
 
 class SalesOrderCreateSchema(Schema):
@@ -90,8 +90,8 @@ class DeliveryItemSchema(Schema):
         unknown = EXCLUDE
 
     sales_order_item_id = fields.Integer(required=True)
-    quantity = fields.Decimal(required=True, as_string=True)
-    quantity_delivered = fields.Decimal(required=False, as_string=True, load_default=0)
+    quantity = fields.Decimal(required=True, as_string=True, validate=validate.Range(min=0))
+    quantity_delivered = fields.Decimal(required=False, as_string=True, load_default=0, validate=validate.Range(min=0))
     lot_reference = fields.String(required=False, validate=validate.Length(max=80))
     condition = fields.String(required=False, validate=validate.OneOf(["ok", "abime", "retourne"]))
 

@@ -3,12 +3,14 @@
 import React from "react";
 import { Bell, Menu, Search } from "lucide-react";
 
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { UserMenu } from "@/components/layout/UserMenu";
+
 interface TopbarProps {
   onMenuClick?: () => void;
-  userName?: string;
 }
 
-export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, userName }) => {
+export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
       {onMenuClick && (
@@ -31,20 +33,21 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, userName }) => {
         />
       </div>
 
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <button
           type="button"
-          className="relative inline-flex items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted"
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="Notifications"
         >
           <Bell className="h-5 w-5" />
           <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-harvest" />
         </button>
-        {userName && (
-          <div className="hidden h-8 w-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white sm:flex">
-            {(userName || "U").charAt(0).toUpperCase()}
-          </div>
-        )}
+
+        <ThemeToggle />
+
+        <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
+
+        <UserMenu />
       </div>
     </header>
   );

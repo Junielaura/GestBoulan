@@ -9,13 +9,13 @@ from app.models.sales import (
     CustomerType, CustomerStatus, SalesOrderStatus, DeliveryStatus, DeliveryItemCondition,
 )
 from app.models.reference import Product, Unit
-from app.services import reference_service
+from app.services import reference_service, stock_service
 from app.utils.audit import audit
 
 
 # -- Customer Service --
 def list_customers(page=1, limit=20, search=None, status=None):
-    q = Customer.query
+    q = Customer.query.filter(Customer.is_active == True)
     if search:
         q = q.filter(
             (Customer.name.ilike(f"%{search}%"))
@@ -131,7 +131,7 @@ def reactivate_customer(customer_id):
 
 # -- Sales Order Service --
 def list_sales_orders(page=1, limit=20, search=None, status=None, customer_id=None):
-    q = SalesOrder.query
+    q = SalesOrder.query.filter(SalesOrder.is_active == True)
     if search:
         q = q.filter(SalesOrder.reference.ilike(f"%{search}%"))
     if status:
@@ -250,6 +250,7 @@ def reserve_sales_order(order_id):
     if so.status != SalesOrderStatus.VALIDATED:
         raise ValidationError("Seule une commande validee peut etre reservee.", code="ORDER_NOT_VALIDATED")
     old_status = so.status.value
+    stock_service.reserve_product_for_order(so)
     so.status = SalesOrderStatus.RESERVED
     db.session.add(so)
     audit("status_change", "sales-orders", "SalesOrder", so.id,
@@ -302,8 +303,8 @@ def cancel_sales_order(order_id):
     if so.status in (SalesOrderStatus.SHIPPED, SalesOrderStatus.DELIVERED):
         raise ValidationError("Impossible d'annuler une commande deja expediee ou livree.", code="ORDER_ALREADY_SHIPPED")
     old_status = so.status.value
-    for item in so.items:
-        pass  # TODO: libérer réservations stock
+    if so.status in (SalesOrderStatus.RESERVED, SalesOrderStatus.PREPARING, SalesOrderStatus.READY):
+        stock_service.release_reservation_for_order(so)
     so.status = SalesOrderStatus.CANCELLED
     db.session.add(so)
     audit("status_change", "sales-orders", "SalesOrder", so.id,
@@ -314,7 +315,7 @@ def cancel_sales_order(order_id):
 
 # -- Delivery Service --
 def list_deliveries(page=1, limit=20, search=None, status=None, customer_id=None):
-    q = Delivery.query
+    q = Delivery.query.filter(Delivery.is_active == True)
     if search:
         q = q.filter(
             (Delivery.reference.ilike(f"%{search}%"))
@@ -458,15 +459,59 @@ def prepare_delivery(delivery_id):
     return d
 
 
+def _find_invoice_for_delivery(delivery_id):
+    """Cherche une facture déjà générée pour cette livraison.
+
+    Note : le modèle ``Invoice`` ne possède pas de champ de liaison dédié vers
+    la livraison/commande. Le lien est donc tracé via l'AuditLog (action
+    ``create_from_delivery``) afin de garantir l'idempotence de ``ship_delivery``.
+    """
+    from app.models.audit import AuditLog
+    from app.models.billing import Invoice
+    log = (
+        AuditLog.query
+        .filter(AuditLog.action == "create_from_delivery")
+        .filter(AuditLog.entity == "Invoice")
+        .filter(AuditLog.new_values["delivery_id"].astext == str(delivery_id))
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    if log and log.new_values and log.new_values.get("invoice_id"):
+        return db.session.get(Invoice, int(log.new_values["invoice_id"]))
+    return None
+
+
 def ship_delivery(delivery_id):
     d = get_delivery(delivery_id)
     if d.status != DeliveryStatus.IN_PROGRESS:
         raise ValidationError("Seule une livraison en cours peut etre expediee.", code="DELIVERY_NOT_IN_PROGRESS")
     old_status = d.status.value
+    stock_service.ship_product_for_delivery(d)
     d.status = DeliveryStatus.COMPLETED
     db.session.add(d)
     audit("status_change", "deliveries", "Delivery", d.id,
           old_values={"status": old_status}, new_values={"status": "livree"})
+    db.session.flush()
+
+    # M6 : génération automatique de la facture brouillon à la livraison.
+    # Idempotence : si une facture a déjà été générée pour cette livraison
+    # (livraison ne pouvant être expédiée qu'une seule fois + trace d'audit),
+    # on ne la recrée pas.
+    existing = _find_invoice_for_delivery(d.id)
+    if existing is None:
+        from app.services.billing_service import (
+            create_invoice_from_delivery, create_invoice_from_order,
+        )
+        if d.items:
+            invoice = create_invoice_from_delivery(d.id)
+        elif d.sales_order_id:
+            invoice = create_invoice_from_order(d.sales_order_id)
+        else:
+            invoice = None
+        if invoice is not None:
+            audit("create_from_delivery", "invoices", "Invoice", invoice.id,
+                  new_values={"delivery_id": d.id, "invoice_id": invoice.id,
+                              "sales_order_id": d.sales_order_id, "status": "brouillon"})
     db.session.commit()
     return d
 

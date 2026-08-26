@@ -53,7 +53,7 @@ def test_operator_cannot_create_supplier(client, auth_headers):
 
 
 def test_supplier_duplicate_conflict(client, app, auth_headers):
-    headers = auth_headers("admin")
+    headers = auth_headers("magasinier")
     resp = client.post(
         "/api/v1/suppliers",
         json={"code": "F-001", "name": "Doublon"},
@@ -64,7 +64,7 @@ def test_supplier_duplicate_conflict(client, app, auth_headers):
 
 
 def test_supplier_crud_admin(client, app, auth_headers):
-    headers = auth_headers("admin")
+    headers = auth_headers("magasinier")
     created = client.post(
         "/api/v1/suppliers",
         json={"code": "F-TEST", "name": "Fournisseur test", "email": "t@t.local"},
@@ -161,7 +161,7 @@ def test_po_update_only_draft(client, app, auth_headers):
     headers = auth_headers("magasinier")
     created = _create_po(client, app, headers).get_json()
     po_id = created["id"]
-    sent = client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    sent = client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("directeur"))
     assert sent.status_code == 200
     changed = client.put(
         f"/api/v1/purchase-orders/{po_id}", json={"comment": "modif"}, headers=headers
@@ -174,7 +174,7 @@ def test_send_then_receive_updates_status(client, app, auth_headers):
     headers = auth_headers("magasinier")
     created = _create_po(client, app, headers).get_json()
     po_id = created["id"]
-    resp = client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    resp = client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("directeur"))
     assert resp.status_code == 200
     po_item_id = _get_po_item_id(client, app, po_id, auth_headers("magasinier"))
     receipt = client.post(
@@ -195,7 +195,7 @@ def test_receipt_exceeding_order_rejected(client, app, auth_headers):
     headers = auth_headers("magasinier")
     created = _create_po(client, app, headers).get_json()
     po_id = created["id"]
-    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("directeur"))
     po_item_id = _get_po_item_id(client, app, po_id, auth_headers("magasinier"))
     receipt = client.post(
         "/api/v1/goods-receipts",
@@ -230,7 +230,7 @@ def test_receipt_list_and_get(client, app, auth_headers):
     headers = auth_headers("magasinier")
     created = _create_po(client, app, headers).get_json()
     po_id = created["id"]
-    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("directeur"))
     po_item_id = _get_po_item_id(client, app, po_id, auth_headers("magasinier"))
     receipt = client.post(
         "/api/v1/goods-receipts",
@@ -255,7 +255,7 @@ def test_partial_receipt_keeps_po_sent(client, app, auth_headers):
     headers = auth_headers("magasinier")
     created = _create_po(client, app, headers).get_json()
     po_id = created["id"]
-    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("directeur"))
     po_item_id = _get_po_item_id(client, app, po_id, auth_headers("magasinier"))
     client.post(
         "/api/v1/goods-receipts",
@@ -293,7 +293,7 @@ def test_reference_generation_is_sequential(client, app, auth_headers):
     assert refs == [f"ACH-{today}-000{i}" for i in range(1, 4)]
 
     po_id = client.get("/api/v1/purchase-orders", headers=auth_headers("resp_prod")).get_json()["items"][0]["id"]
-    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("admin"))
+    client.post(f"/api/v1/purchase-orders/{po_id}/send", headers=auth_headers("directeur"))
     po_item_id = _get_po_item_id(client, app, po_id, headers)
     receipt = client.post(
         "/api/v1/goods-receipts",

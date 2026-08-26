@@ -5,7 +5,10 @@ from app.services import sales_service
 
 
 def _auth(client):
-    r = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"})
+    # Le commercial détient l'intégralité du cycle de vie ventes/livraisons
+    # (création, validation, réservation, préparation, expédition, annulation).
+    # L'admin ne peut pas valider (ségrégation des tâches, §7/§23 — voir M4).
+    r = client.post("/api/v1/auth/login", json={"identifier": "commercial", "password": "Commercial@123456"})
     assert r.status_code == 200
     token = r.get_json()["access_token"]
     return {"Authorization": f"Bearer {token}"}

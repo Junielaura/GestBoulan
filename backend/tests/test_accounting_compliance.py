@@ -4,6 +4,16 @@ import pytest
 
 @pytest.fixture
 def admin_headers(client):
+    # Le comptable détient accounting.create/validate/close_period/read
+    # nécessaires aux mutations comptables (l'admin en est exclu — M4, §7/§23).
+    r = client.post("/api/v1/auth/login", json={"identifier": "comptable", "password": "Comptable@123456"})
+    assert r.status_code == 200
+    return {"Authorization": f"Bearer {r.get_json()['access_token']}"}
+
+
+@pytest.fixture
+def auditor_headers(client):
+    # Admin : seul rôle avec audit.read parmi les comptes de démo.
     r = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"})
     assert r.status_code == 200
     return {"Authorization": f"Bearer {r.get_json()['access_token']}"}
@@ -116,13 +126,13 @@ def test_get_journal_entries_endpoint(client, admin_headers, accounting_setup):
     assert body["items"][0]["id"] == created.get_json()["id"]
 
 
-def test_accounting_operations_are_audited(client, admin_headers, accounting_setup):
+def test_accounting_operations_are_audited(client, admin_headers, auditor_headers, accounting_setup):
     created = client.post("/api/v1/accounting/journal-entries", headers=admin_headers,
                           json=_entry_payload(accounting_setup))
     entry_id = created.get_json()["id"]
     client.post(f"/api/v1/accounting/journal-entries/{entry_id}/post", headers=admin_headers)
 
-    resp = client.get("/api/v1/audit?module=accounting", headers=admin_headers)
+    resp = client.get("/api/v1/audit?module=accounting", headers=auditor_headers)
     assert resp.status_code == 200
     actions = [log["action"] for log in resp.get_json()["items"]]
     assert "create" in actions

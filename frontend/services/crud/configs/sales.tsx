@@ -179,11 +179,79 @@ export const salesOrdersConfig: CrudResourceConfig<SalesOrder> = {
     },
   },
   workflowActions: [
-    { action: "validate", label: "Valider", kind: "default", perm: "sales.validate", confirm: { title: "Valider la commande", description: "Confirmer la validation ?", confirmText: "Valider" } },
-    { action: "reserve", label: "Réserver stock", kind: "default", perm: "sales.reserve", confirm: { title: "Réserver le stock", description: "Réserver les articles ?", confirmText: "Réserver" } },
-    { action: "prepare", label: "Préparer", kind: "default", perm: "sales.prepare", confirm: { title: "Préparer la commande", description: "Passer en préparation ?", confirmText: "Préparer" } },
-    { action: "ready", label: "Prête à expédier", kind: "default", perm: "sales.ready", confirm: { title: "Marquer prête", description: "La commande est prête ?", confirmText: "Prête" } },
-    { action: "ship", label: "Expédier", kind: "default", perm: "sales.ship", confirm: { title: "Expédier", description: "Confirmer l'expédition ?", confirmText: "Expédier" } },
-    { action: "cancel", label: "Annuler", kind: "destructive", perm: "sales.cancel", confirm: { title: "Annuler", description: "Annuler la commande ?", confirmText: "Annuler", destructive: true } },
+    { action: "validate", label: "Valider", kind: "default", perm: "sales.validate", visible: (row) => row.status === "draft", confirm: { title: "Valider la commande", description: "Confirmer la validation ?", confirmText: "Valider" } },
+    { action: "reserve", label: "Réserver stock", kind: "default", perm: "sales.reserve", visible: (row) => row.status === "validated", confirm: { title: "Réserver le stock", description: "Réserver les articles ?", confirmText: "Réserver" } },
+    { action: "prepare", label: "Préparer", kind: "default", perm: "sales.prepare", visible: (row) => row.status === "reserved", confirm: { title: "Préparer la commande", description: "Passer en préparation ?", confirmText: "Préparer" } },
+    { action: "ready", label: "Prête à expédier", kind: "default", perm: "sales.ready", visible: (row) => row.status === "preparing", confirm: { title: "Marquer prête", description: "La commande est prête ?", confirmText: "Prête" } },
+    { action: "ship", label: "Expédier", kind: "default", perm: "sales.ship", visible: (row) => row.status === "ready", confirm: { title: "Expédier", description: "Confirmer l'expédition ?", confirmText: "Expédier" } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "sales.cancel", visible: (row) => ["draft", "validated", "reserved", "preparing", "ready"].includes(row.status), confirm: { title: "Annuler", description: "Annuler la commande ?", confirmText: "Annuler", destructive: true } },
   ],
+};
+
+export interface Delivery {
+  [key: string]: unknown;
+
+  id: number;
+  reference: string;
+  sales_order_id: number;
+  customer_id: number;
+  status: string;
+  delivery_date: string;
+  items?: DeliveryItem[];
+}
+
+export interface DeliveryItem {
+  [key: string]: unknown;
+
+  id: number;
+  delivery_id: number;
+  quantity: number;
+  condition: string;
+}
+
+export const deliveriesConfig: CrudResourceConfig<Delivery> = {
+  resource: "sales/deliveries",
+  tag: "Delivery",
+  title: "Livraisons",
+  description: "Gestion des livraisons clients",
+  icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2 10l8 8 12-12M5 15l-2 2" /></svg>,
+  actionsPlacement: "table",
+  columns: [
+    { key: "reference", header: "Référence", className: "font-mono text-xs" },
+    { key: "sales_order_id", header: "Commande N°" },
+    { key: "customer_id", header: "Client N°" },
+    { key: "delivery_date", header: "Date livraison", accessor: (o) => o.delivery_date ? o.delivery_date.split("T")[0] : "—" },
+    { key: "items", header: "Lignes", accessor: (o) => o.items?.length ?? 0 },
+  ],
+  labels: {
+    create: "Nouvelle livraison",
+    edit: "Modifier la livraison",
+    archive: "Archiver la livraison",
+    reactivate: "Réactiver la livraison",
+  },
+  perms: {
+    read: "delivery.read",
+    create: "delivery.create",
+    update: "delivery.update",
+    archive: "delivery.cancel",
+  },
+  searchPlaceholder: "Rechercher une livraison…",
+  schema: {
+    create: {
+      defaultValues: () => ({
+        reference: "",
+        sales_order_id: null,
+        customer_id: null,
+        items: [],
+      }),
+      fields: [
+        { name: "sales_order_id", label: "Commande", kind: "number", required: true },
+        { name: "items", label: "Lignes", kind: "lines" },
+      ],
+    },
+    update: {
+      getValues: (row) => row as unknown as Delivery,
+      fields: [],
+    },
+  },
 };

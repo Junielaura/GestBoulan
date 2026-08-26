@@ -137,12 +137,25 @@ READ_ALL = {
     "raw_material_category.read", "raw_material_category.create", "raw_material_category.update", "raw_material_category.delete",
 }
 
+# ADMINISTRATEUR = super-utilisateur sauf droits de ségrégation (§7/§23) :
+# aucun droit d'écriture comptable (create/validate/close_period), de validation
+# métier (*.validate), d'émission de facture (invoice.issue), de blocage qualité
+# (quality.block) ou d'action de production. Lectures + gestion référence conservées.
+ADMINISTRATEUR_PERMISSIONS = set(PERMISSION_DEFINITIONS.keys()) - {
+    "accounting.create", "accounting.validate", "accounting.close_period",
+    "production.create", "production.update", "production.plan",
+    "production.validate", "production.start", "production.complete",
+    "production.cancel",
+    "purchase.validate", "sales.validate",
+    "invoice.issue",
+    "quality.block",
+}
+
 ROLE_DEFAULT_PERMISSIONS = {
-    "ADMINISTRATEUR": set(PERMISSION_DEFINITIONS.keys()),
+    "ADMINISTRATEUR": ADMINISTRATEUR_PERMISSIONS,
     "DIRECTEUR": READ_ALL | {
         "purchase.validate", "production.plan", "production.validate",
-        "invoice.issue", "quality.block", "accounting.validate",
-        "accounting.close_period",
+        "sales.validate", "invoice.issue", "quality.block",
     },
     "RESPONSABLE_PRODUCTION": {
         "product.read", "raw_material.read", "product.create", "product.update",

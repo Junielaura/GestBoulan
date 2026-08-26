@@ -29,6 +29,8 @@ def list_suppliers(page=1, limit=20, search=None, active=None):
         )
     if active is not None:
         query = query.filter(Supplier.is_active == active)
+    else:
+        query = query.filter(Supplier.is_active == True)
     total = query.count()
     items = query.order_by(Supplier.id.desc()).offset((page - 1) * limit).limit(limit).all()
     return {"items": [s.to_dict() for s in items], "page": page, "limit": limit, "total": total}

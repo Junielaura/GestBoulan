@@ -199,8 +199,8 @@ export const invoicesConfig: CrudResourceConfig<Invoice> = {
     },
   ],
   workflowActions: [
-    { action: "issue", label: "Émettre", kind: "default", perm: "invoice.issue", confirm: { title: "Émettre la facture", description: "Confirmer l'émission ?", confirmText: "Émettre" } },
-    { action: "cancel", label: "Annuler", kind: "destructive", perm: "invoice.cancel", confirm: { title: "Annuler la facture", description: "Annuler cette facture ?", confirmText: "Annuler", destructive: true } },
+    { action: "issue", label: "Émettre", kind: "default", perm: "invoice.issue", visible: (row) => row.status === "brouillon", confirm: { title: "Émettre la facture", description: "Confirmer l'émission ?", confirmText: "Émettre" } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "invoice.cancel", visible: (row) => ["brouillon", "emise", "partiellement_payee", "en_retard"].includes(row.status), confirm: { title: "Annuler la facture", description: "Annuler cette facture ?", confirmText: "Annuler", destructive: true } },
   ],
 };
 

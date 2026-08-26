@@ -117,7 +117,7 @@ def test_forgot_password_returns_token_for_existing_user(client):
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["message"]
-    assert body.get("reset_token")
+    assert "reset_token" not in body, "Le token de réinitialisation ne doit pas être exposé par l'API"
 
 
 def test_forgot_password_does_not_reveal_unknown_email(client):
@@ -129,8 +129,10 @@ def test_forgot_password_does_not_reveal_unknown_email(client):
 
 
 def test_reset_password_flow(client, app):
-    forgot = client.post("/api/v1/auth/forgot-password", json={"email": "admin@gestboulan.local"})
-    token = forgot.get_json()["reset_token"]
+    from app.services import auth_service
+    with app.app_context():
+        token = auth_service.AuthService.request_password_reset("admin@gestboulan.local")
+    assert token
     resp = client.post(
         "/api/v1/auth/reset-password",
         json={"token": token, "new_password": "Nouveau!MotDePasse1"},
@@ -161,9 +163,11 @@ def test_reset_password_invalid_token(client):
     assert resp.get_json()["error"]["code"] == "INVALID_RESET_TOKEN"
 
 
-def test_reset_password_weak_password_returns_422(client):
-    forgot = client.post("/api/v1/auth/forgot-password", json={"email": "admin@gestboulan.local"})
-    token = forgot.get_json()["reset_token"]
+def test_reset_password_weak_password_returns_422(client, app):
+    from app.services import auth_service
+    with app.app_context():
+        token = auth_service.AuthService.request_password_reset("admin@gestboulan.local")
+    assert token
     resp = client.post(
         "/api/v1/auth/reset-password",
         json={"token": token, "new_password": "short"},

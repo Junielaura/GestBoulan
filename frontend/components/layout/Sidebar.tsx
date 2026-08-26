@@ -60,7 +60,10 @@ const NAV_ITEMS: NavItemDef[] = [
   { label: "Production", href: "/production", icon: Factory, permission: "production.read" },
   { label: "Traçabilité", href: "/traceability", icon: ClipboardList, permission: "traceability.read" },
   { label: "Qualité", href: "/quality", icon: ShieldCheck, permission: "quality.read" },
-  { label: "Ventes", href: "/sales/orders", icon: BadgePercent, permission: "sales.read" },
+  { label: "Ventes", href: "/sales/orders", icon: BadgePercent, permission: "sales.read", submenu: [
+    { label: "Commandes", href: "/sales/orders", permission: "sales.read" },
+    { label: "Livraisons", href: "/deliveries", permission: "delivery.read" },
+  ]},
   { label: "Facturation", href: "/billing", icon: FileText, permission: "invoice.read" },
   { label: "Comptabilité", href: "/accounting", icon: Landmark, permission: "accounting.read" },
   { label: "Profil", href: "/account", icon: UserRound, permission: "dashboard.read" },

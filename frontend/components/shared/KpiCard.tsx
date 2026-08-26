@@ -8,24 +8,42 @@ interface KpiCardProps {
   subtitle?: string;
   trend?: { direction: "up" | "down" | "static"; percentage: number };
   icon?: React.ReactNode;
+  loading?: boolean;
+  error?: boolean;
 }
 
-export const KpiCard: React.FC<KpiCardProps> = ({ title, value, subtitle, trend, icon }) => {
+export const KpiCard: React.FC<KpiCardProps> = ({
+  title,
+  value,
+  subtitle,
+  trend,
+  icon,
+  loading = false,
+  error = false,
+}) => {
   const trendClasses = {
     up: "text-success",
     down: "text-destructive",
     static: "text-muted-foreground",
   };
 
+  const displayValue = error ? "—" : loading ? "…" : value;
+
   return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card p-5">
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-lg border border-border bg-card p-5",
+        error && "border-destructive/40",
+      )}
+    >
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <p className="text-sm font-medium text-muted-foreground">{title}</p>
           <p className="mt-2 font-display text-3xl font-semibold tracking-tight text-foreground">
-            {typeof value === "number" ? value.toLocaleString("fr-FR") : value}
+            {typeof displayValue === "number" ? displayValue.toLocaleString("fr-FR") : displayValue}
           </p>
           {subtitle && <p className="mt-1 truncate text-sm text-muted-foreground">{subtitle}</p>}
+          {error && <p className="mt-1 text-xs text-destructive">Données indisponibles</p>}
         </div>
         {icon && (
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">

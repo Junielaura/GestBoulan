@@ -1,5 +1,7 @@
-def _auth(client):
-    r = client.post("/api/v1/auth/login", json={"identifier": "admin", "password": "Admin@123456"})
+def _auth(client, username="admin"):
+    r = client.post("/api/v1/auth/login", json={"identifier": username, "password": {
+        "admin": "Admin@123456", "directeur": "Directeur@123456",
+    }[username]})
     assert r.status_code == 200
     return {"Authorization": f"Bearer {r.get_json()['access_token']}"}
 
@@ -41,7 +43,7 @@ def test_credit_note_auto_reference(client):
     assert cn.get_json()["reference"].startswith("AVO-")
 
 
-def test_record_payment_updates_status(client):
+def test_record_payment_updates_status(client, accounting_defaults):
     headers = _auth(client)
     customer = _make_customer(client, headers, "B003")
     inv = client.post("/api/v1/billing/invoices", headers=headers, json={
@@ -73,16 +75,19 @@ def test_invoice_status_not_settable_via_put(client):
     assert resp.get_json()["error"]["code"] == "STATUS_NOT_DIRECTLY_SETTABLE"
 
 
-def test_invoice_not_editable_after_issue(client):
-    headers = _auth(client)
-    customer = _make_customer(client, headers, "B005")
-    inv = client.post("/api/v1/billing/invoices", headers=headers, json={
+def test_invoice_not_editable_after_issue(client, accounting_defaults):
+    # admin : création client + facture (customer.create / invoice.create) ;
+    # directeur : émission (invoice.issue — révoqué à admin par M4/ségrégation §7).
+    admin = _auth(client)
+    directeur = _auth(client, "directeur")
+    customer = _make_customer(client, admin, "B005")
+    inv = client.post("/api/v1/billing/invoices", headers=admin, json={
         "invoice_type": "client",
         "customer_id": customer["id"],
         "items": [{"description": "Produit", "quantity": 1, "unit_price": 100}],
     }).get_json()
-    client.post(f"/api/v1/billing/invoices/{inv['id']}/issue", headers=headers)
-    resp = client.put(f"/api/v1/billing/invoices/{inv['id']}", headers=headers,
+    client.post(f"/api/v1/billing/invoices/{inv['id']}/issue", headers=directeur)
+    resp = client.put(f"/api/v1/billing/invoices/{inv['id']}", headers=admin,
                       json={"notes": "modif"})
     assert resp.status_code == 409
     assert resp.get_json()["error"]["code"] == "INVOICE_NOT_EDITABLE"
@@ -106,12 +111,13 @@ def test_invoice_creation_is_atomic(client):
     assert listed["total"] == 0
 
 
-def test_list_payments_endpoint(client):
+def test_list_payments_endpoint(client, accounting_defaults):
     headers = _auth(client)
     customer = _make_customer(client, headers, "B007")
     inv = client.post("/api/v1/billing/invoices", headers=headers, json={
         "invoice_type": "client",
         "customer_id": customer["id"],
+        "status": "brouillon",
         "items": [{"description": "Produit", "quantity": 1, "unit_price": 500}],
     }).get_json()
     pm = client.post("/api/v1/billing/methods", headers=headers,

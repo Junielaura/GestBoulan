@@ -22,11 +22,20 @@ export interface PurchaseOrder {
 
 export interface GoodsReceipt {
   id: number;
-  receipt_number: string | null;
-  order_id: number | null;
+  reference: string | null;
+  purchase_order_id: number | null;
   received_at: string | null;
   status: string;
-  notes: string | null;
+  items?: GoodsReceiptItem[];
+  comments?: string | null;
+}
+
+export interface GoodsReceiptItem {
+  id: number;
+  goods_receipt_id: number;
+  purchase_order_item_id: number;
+  quantity_received: number;
+  condition: string;
 }
 
 export const purchasingApi = {
@@ -51,9 +60,29 @@ export const purchasingApi = {
     return res.data as PurchaseOrder[];
   },
 
-  getGoodsReceipts: async () => {
-    const res = await apiFetch("/goods-receipts");
+  getGoodsReceipts: async (params?: { page?: number; limit?: number; purchase_order_id?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.purchase_order_id) qs.set("purchase_order_id", String(params.purchase_order_id));
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    const res = await apiFetch(`/goods-receipts${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as GoodsReceipt[];
+    return res.data as { items: GoodsReceipt[]; total: number };
+  },
+
+  createGoodsReceipt: async (data: Partial<GoodsReceipt>) => {
+    const res = await apiFetch(`/goods-receipts`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    if (!res.success) throw new Error(res.error || "Erreur création réception");
+    return res.data as GoodsReceipt;
+  },
+
+  getGoodsReceipt: async (id: number) => {
+    const res = await apiFetch(`/goods-receipts/${id}`);
+    if (!res.success) throw new Error(res.error || "Erreur");
+    return res.data as { goods_receipt: GoodsReceipt; items: GoodsReceiptItem[] };
   },
 };

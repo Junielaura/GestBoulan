@@ -105,3 +105,29 @@ def test_inventory_validate_reflects_variance(app, client, auth_headers):
     assert val.status_code == 200
     with app.app_context():
         assert stock_service.material_stock(mid, loc_id) == Decimal("8")
+
+
+def test_movements_list_endpoint(app, client, auth_headers):
+    headers = auth_headers("magasinier")
+    mid = _material_id(app); loc_id = _unique_location_id(app)
+    with app.app_context():
+        stock_service.receive_stock_from_receipt(
+            receipt_id=3, reference="REC-MVT",
+            items=[{"material_id": mid, "quantity": Decimal("5"), "unit_cost": Decimal("900")}],
+            location_id=loc_id,
+        )
+        batch = StockBatch.query.filter_by(material_id=mid, location_id=loc_id).first()
+        batch_id = batch.id
+    # Liste globale des mouvements (filtrée par batch)
+    r = client.get(f"/api/v1/stock/movements?batch_id={batch_id}", headers=headers)
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["total"] >= 1
+    assert body["items"][0]["batch_id"] == batch_id
+    # Filtre par type de mouvement
+    r_type = client.get("/api/v1/stock/movements?type=receipt", headers=headers)
+    assert r_type.status_code == 200
+    for mvt in r_type.get_json()["items"]:
+        assert mvt["movement_type"] == "receipt"
+    # Refus sans authentification
+    assert client.get("/api/v1/stock/movements").status_code == 401

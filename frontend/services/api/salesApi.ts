@@ -2,18 +2,12 @@ import { apiFetch } from "@/lib/http";
 
 export interface Customer {
   id: number;
-  code: string;
+  code?: string;
   name: string;
-  customer_type: string;
-  phone: string | null;
-  email: string | null;
-  address: string | null;
-  city: string | null;
-  payment_terms: string | null;
-  credit_limit: number;
+  customer_type?: string;
   status: string;
-  is_active: boolean;
-  deactivated_at: string | null;
+  email?: string | null;
+  phone?: string | null;
 }
 
 export interface SalesOrder {
@@ -22,37 +16,40 @@ export interface SalesOrder {
   customer_id: number;
   customer_name?: string;
   status: string;
-  notes: string | null;
-  total_amount: number;
-  discount_amount: number;
-  delivered_qty: number;
-  items: SalesOrderItem[];
-  created_at?: string | null;
+  total_amount?: number;
+  items?: SalesOrderItem[];
 }
 
 export interface SalesOrderItem {
   id: number;
   sales_order_id: number;
   product_id: number;
-  product_label: string | null;
+  product_name?: string;
   quantity: number;
   unit_price: number;
-  discount_percent: number;
-  quantity_delivered: number;
 }
 
 export interface Delivery {
   id: number;
-  delivery_number: string | null;
-  order_id: number | null;
+  reference: string | null;
+  sales_order_id: number;
+  customer_id: number;
+  customer_name?: string;
   status: string;
-  scheduled_date: string | null;
-  delivered_at: string | null;
-  created_at: string | null;
+  delivery_date?: string;
+  comments?: string | null;
+  items?: DeliveryItem[];
+}
+
+export interface DeliveryItem {
+  id: number;
+  delivery_id: number;
+  sales_order_item_id: number;
+  quantity: number;
+  condition: string;
 }
 
 export const salesApi = {
-  // Customers
   getCustomers: async (params?: { page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set("page", String(params.page));
@@ -60,43 +57,59 @@ export const salesApi = {
     const query = qs.toString() ? `?${qs.toString()}` : "";
     const res = await apiFetch(`/sales/customers${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as Customer[];
+    return res.data as { items: Customer[]; total: number };
   },
 
   createCustomer: async (data: Partial<Customer>) => {
-    const res = await apiFetch("/sales/customers", { method: "POST", body: data });
-    if (!res.success) throw new Error(res.error || "Erreur");
+    const res = await apiFetch(`/sales/customers`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    if (!res.success) throw new Error(res.error || "Erreur création client");
     return res.data as Customer;
   },
 
-  // Sales Orders
-  getOrders: async (params?: { page?: number; limit?: number; status?: string }) => {
+  getOrders: async (params?: { page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set("page", String(params.page));
     if (params?.limit) qs.set("limit", String(params.limit));
-    if (params?.status) qs.set("status", params.status);
     const query = qs.toString() ? `?${qs.toString()}` : "";
     const res = await apiFetch(`/sales/orders${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as SalesOrder[];
+    return res.data as { items: SalesOrder[]; total: number };
   },
 
   createOrder: async (data: Partial<SalesOrder>) => {
-    const res = await apiFetch("/sales/orders", { method: "POST", body: data });
-    if (!res.success) throw new Error(res.error || "Erreur");
+    const res = await apiFetch(`/sales/orders`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    if (!res.success) throw new Error(res.error || "Erreur création commande");
     return res.data as SalesOrder;
   },
 
-  // Deliveries
-  getDeliveries: async () => {
-    const res = await apiFetch("/sales/deliveries");
+  getDeliveries: async (params?: { page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    const res = await apiFetch(`/deliveries${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as Delivery[];
+    return res.data as { items: Delivery[]; total: number };
   },
 
   createDelivery: async (data: Partial<Delivery>) => {
-    const res = await apiFetch("/sales/deliveries", { method: "POST", body: data });
-    if (!res.success) throw new Error(res.error || "Erreur");
+    const res = await apiFetch(`/deliveries`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    if (!res.success) throw new Error(res.error || "Erreur création livraison");
     return res.data as Delivery;
+  },
+
+  getDelivery: async (id: number) => {
+    const res = await apiFetch(`/deliveries/${id}`);
+    if (!res.success) throw new Error(res.error || "Erreur");
+    return res.data as { delivery: Delivery; items: DeliveryItem[] };
   },
 };

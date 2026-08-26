@@ -164,4 +164,29 @@ def build_stock_blueprint():
         inv = stock_service.inventory_validate(inventory_id)
         return jsonify(inv.to_dict()), 200
 
+    @bp.get("/movements", endpoint="movements_list")
+    @require_permission("stock.read")
+    def movements_list():
+        q = StockMovement.query
+        batch_id = request.args.get("batch_id", type=int)
+        date_from = request.args.get("date_from")
+        date_to = request.args.get("date_to")
+        movement_type = request.args.get("type")
+        if batch_id:
+            q = q.filter_by(batch_id=batch_id)
+        if date_from:
+            q = q.filter(StockMovement.created_at >= date_from)
+        if date_to:
+            q = q.filter(StockMovement.created_at <= date_to)
+        if movement_type:
+            q = q.filter_by(movement_type=movement_type)
+        page = _parse_int("page")
+        limit = _parse_limit()
+        total = q.count()
+        items = q.order_by(StockMovement.id.desc()).offset((page - 1) * limit).limit(limit).all()
+        return jsonify({
+            "items": [m.to_dict() for m in items],
+            "page": page, "limit": limit, "total": total,
+        }), 200
+
     return bp

@@ -50,5 +50,13 @@ python -m pytest
 
 ## Documentation
 
-Voir `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/SECURITY.md`,
-`docs/ACCOUNTING.md`, `docs/PRODUCTION.md`, `docs/STOCK.md`, `docs/DEPLOYMENT.md`, `docs/TESTING.md`.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Base de données](docs/DATABASE.md)
+- [API REST](docs/API.md)
+- [Sécurité](docs/SECURITY.md)
+- [Comptabilité](docs/ACCOUNTING.md)
+- [Production](docs/PRODUCTION.md)
+- [Stock](docs/STOCK.md)
+- [Déploiement](docs/DEPLOYMENT.md)
+- [Tests](docs/TESTING.md)
+- [Guide Utilisateur](docs/USER_GUIDE.md)

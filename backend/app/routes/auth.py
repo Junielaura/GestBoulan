@@ -65,11 +65,9 @@ def change_password():
 @limiter.limit("5 per minute")
 def forgot_password():
     data = ForgotPasswordSchema().load(request.get_json(silent=True) or {})
-    token = AuthService.request_password_reset(data["email"])
-    # En développement, on renvoie le token. À terme, il sera envoyé par email.
+    AuthService.request_password_reset(data["email"])
+    # Ne jamais renvoyer le token : il doit être transmis par email uniquement.
     response = {"message": "Si un compte existe, un lien de réinitialisation a été envoyé."}
-    if token:
-        response["reset_token"] = token
     return jsonify(response), 200
 
 

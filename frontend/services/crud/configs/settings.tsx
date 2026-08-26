@@ -84,8 +84,8 @@ export const usersConfig: CrudResourceConfig<User> = {
     },
   ],
   workflowActions: [
-    { action: "deactivate", label: "Désactiver", kind: "destructive", perm: "user.deactivate", confirm: { title: "Désactiver l'utilisateur", description: "Confirmer la désactivation ?", confirmText: "Désactiver", destructive: true } },
-    { action: "activate", label: "Activer", kind: "default", perm: "user.activate", confirm: { title: "Activer l'utilisateur", description: "Confirmer l'activation ?", confirmText: "Activer" } },
+    { action: "deactivate", label: "Désactiver", kind: "destructive", perm: "user.deactivate", visible: (row) => row.is_active, confirm: { title: "Désactiver l'utilisateur", description: "Confirmer la désactivation ?", confirmText: "Désactiver", destructive: true } },
+    { action: "activate", label: "Activer", kind: "default", perm: "user.activate", visible: (row) => !row.is_active, confirm: { title: "Activer l'utilisateur", description: "Confirmer l'activation ?", confirmText: "Activer" } },
   ],
   rowClick: true,
 };

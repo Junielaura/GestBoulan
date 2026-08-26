@@ -180,7 +180,92 @@ export const purchaseOrdersConfig: CrudResourceConfig<PurchaseOrder> = {
     },
   },
   workflowActions: [
-    { action: "send", label: "Envoyer", kind: "default", perm: "purchase.send", confirm: { title: "Envoyer la commande", description: "Confirmer l'envoi au fournisseur ?", confirmText: "Envoyer" } },
-    { action: "cancel", label: "Annuler", kind: "destructive", perm: "purchase.cancel", confirm: { title: "Annuler la commande", description: "Cette action est irréversible.", confirmText: "Annuler", destructive: true } },
+    { action: "send", label: "Envoyer", kind: "default", perm: "purchase.send", visible: (row) => row.status === "draft", confirm: { title: "Envoyer la commande", description: "Confirmer l'envoi au fournisseur ?", confirmText: "Envoyer" } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "purchase.cancel", visible: (row) => row.status === "draft", confirm: { title: "Annuler la commande", description: "Cette action est irréversible.", confirmText: "Annuler", destructive: true } },
   ],
+};
+
+export interface GoodsReceipt {
+  [key: string]: unknown;
+
+  id: number;
+  reference: string;
+  purchase_order_id: number;
+  status: string;
+  delivered_at: string;
+  comment: string | null;
+  items: GoodsReceiptItem[];
+}
+
+export interface GoodsReceiptItem {
+  [key: string]: unknown;
+
+  id: number;
+  goods_receipt_id: number;
+  purchase_order_item_id: number;
+  quantity_received: number;
+  condition: string;
+}
+
+export const goodsReceiptsConfig: CrudResourceConfig<GoodsReceipt> = {
+  resource: "goods-receipts",
+  tag: "GoodsReceipt",
+  title: "Réceptions",
+  description: "Gestion des réceptions fournisseurs",
+  icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 3h6M9 9h6M5 9a2 2 0 012-2h6a2 2 0 012 2v6a2 2 0 01-2 2H7a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-1a2 2 0 00-2 2v1h-2V7a4 4 0 00-4-4H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>,
+  actionsPlacement: "table",
+  columns: [
+    { key: "reference", header: "Référence", className: "font-mono text-xs" },
+    { key: "purchase_order_id", header: "Commande N°", accessor: (o) => `#${o.purchase_order_id}` },
+    { key: "delivered_at", header: "Date réception", accessor: (o) => o.delivered_at ? o.delivered_at.split("T")[0] : "—" },
+    { key: "items", header: "Lignes", accessor: (o) => o.items?.length ?? 0 },
+  ],
+  labels: {
+    create: "Nouvelle réception",
+    edit: "Modifier la réception",
+    archive: "Archiver la réception",
+    reactivate: "Réactiver la réception",
+  },
+  perms: {
+    read: "receipt.read",
+    create: "receipt.create",
+    update: "receipt.update",
+    archive: "receipt.archive",
+  },
+  searchPlaceholder: "Rechercher une réception…",
+  document: {
+    lineLabel: "Ligne",
+    lineFields: [
+      { name: "quantity_received", label: "Quantité reçue", kind: "number", required: true, min: 1 },
+      { name: "condition", label: "État", kind: "select", options: [
+        { label: "OK", value: "ok" },
+        { label: "Endommagé", value: "damaged" },
+        { label: "Partiellement endommagé", value: "partially_damaged" },
+        { label: "Non conforme", value: "non_conform" },
+      ]},
+    ],
+    getLines: (values) => (values.items as Record<string, unknown>[]) ?? [],
+    setLines: (values, lines) => { values.items = lines; },
+  },
+  schema: {
+    create: {
+      defaultValues: () => ({
+        reference: "",
+        purchase_order_id: null,
+        items: [],
+        comment: "",
+      }),
+      fields: [
+        { name: "purchase_order_id", label: "Commande", kind: "select", required: true, reference: { source: "purchase-orders", labelKey: "reference", valueKey: "id" } },
+        { name: "comment", label: "Commentaire", kind: "textarea" },
+        { name: "items", label: "Lignes reçues", kind: "lines", required: true },
+      ],
+    },
+    update: {
+      getValues: (row) => row as unknown as GoodsReceipt,
+      fields: [
+        { name: "comment", label: "Commentaire", kind: "textarea" },
+      ],
+    },
+  },
 };

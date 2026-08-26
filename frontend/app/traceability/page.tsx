@@ -9,10 +9,61 @@ import { useRouteGuard } from "@/hooks/use-route-guard";
 import { traceabilityApi } from "@/services/api/traceabilityApi";
 import { EmptyState } from "@/components/shared/EmptyState";
 
+type TraceNodeData = {
+  batch?: { id?: number; reference?: string; is_finished?: boolean };
+  production_orders?: Array<{ id?: number; reference?: string }>;
+  components?: TraceNodeData[];
+  quantity_used?: number;
+  production_order_id?: number;
+  supplier?: { name?: string } | null;
+  upstream?: TraceNodeData | null;
+};
+
+function TraceNode({ node, depth = 0 }: { node: TraceNodeData; depth?: number }) {
+  const batch = node.batch;
+  return (
+    <div
+      className="rounded-lg border border-border bg-card p-4"
+      style={{ marginLeft: depth > 0 ? "1rem" : 0 }}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-foreground">
+          Lot {batch?.reference ?? batch?.id ?? "?"}
+          {batch?.is_finished ? " (produit fini)" : " (matière)"}
+        </p>
+        {node.quantity_used != null && (
+          <span className="text-xs text-muted-foreground">
+            quantité utilisée : {node.quantity_used}
+          </span>
+        )}
+      </div>
+
+      {node.production_orders && node.production_orders.length > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Ordres de fabrication :{" "}
+          {node.production_orders.map((o) => o.reference ?? o.id).join(", ")}
+        </p>
+      )}
+
+      {node.supplier?.name && (
+        <p className="mt-1 text-xs text-muted-foreground">Fournisseur : {node.supplier.name}</p>
+      )}
+
+      {node.components && node.components.length > 0 && (
+        <div className="mt-3 space-y-2 border-l border-border pl-3">
+          {node.components.map((c, i) => (
+            <TraceNode key={i} node={c} depth={depth + 1} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TraceabilityPage() {
   const { allowed } = useRouteGuard({ permission: "traceability.read" });
   const [batchId, setBatchId] = useState("");
-  const [result, setResult] = useState<unknown[] | null>(null);
+  const [result, setResult] = useState<TraceNodeData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +76,7 @@ export default function TraceabilityPage() {
     setError(null);
     try {
       const upstream = await traceabilityApi.getUpstream(id);
-      setResult(upstream);
+      setResult(upstream as TraceNodeData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de chargement");
       setResult(null);
@@ -72,9 +123,7 @@ export default function TraceabilityPage() {
           description="Saisissez l'identifiant d'un lot pour remonter sa chaîne d'approvisionnement."
         />
       ) : (
-        <pre className="overflow-x-auto rounded-lg border border-border bg-card p-4 text-xs text-foreground">
-          {JSON.stringify(result, null, 2)}
-        </pre>
+        <TraceNode node={result} />
       )}
     </AppShell>
   );

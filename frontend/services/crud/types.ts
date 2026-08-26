@@ -117,6 +117,7 @@ export type CrudReferenceSource =
   | "quality/criteria"
   | "billing/invoices"
   | "sales/customers"
+  | "purchase-orders"
   | "roles"
   | "permissions"
   | "accounting/fiscal-years"

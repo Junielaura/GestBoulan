@@ -30,15 +30,15 @@ export function useLogin() {
 export function useForgotPassword() {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
 
   const mutate = async (email: string) => {
     setIsPending(true);
     setError(null);
-    setResetToken(null);
+    setSuccess(false);
     try {
-      const token = await authApi.forgotPassword(email);
-      setResetToken(token ?? null);
+      await authApi.forgotPassword(email);
+      setSuccess(true);
       return { success: true };
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors de la demande");
@@ -48,7 +48,7 @@ export function useForgotPassword() {
     }
   };
 
-  return { mutate, isPending, isError: !!error, error, resetToken };
+  return { mutate, isPending, isError: !!error, error, success };
 }
 
 export function useResetPassword() {

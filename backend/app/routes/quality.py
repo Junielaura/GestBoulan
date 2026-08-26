@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, request
 from app.errors.exceptions import ValidationError
 from app.permissions.rbac import require_permission
 from app.schemas.quality import (
-    QualityControlCreateSchema, QualityControlStatusUpdateSchema,
+    QualityControlCreateSchema,
     QualityCriterionCreateSchema, QualityCriterionUpdateSchema,
     QualityResultCreateSchema,
 )
@@ -110,13 +110,18 @@ def build_quality_blueprint():
     @bp.put("/controls/<int:control_id>/status", endpoint="update_status")
     @require_permission("quality.update")
     def _update_status(control_id):
-        data = QualityControlStatusUpdateSchema().load(request.get_json(silent=True) or {})
-        ctl = quality_service.get_control(control_id)
-        from app.models.quality import QualityControlStatus
-        ctl.status = QualityControlStatus(data["status"])
-        from app.extensions import db
-        db.session.add(ctl)
-        db.session.commit()
+        body = request.get_json(silent=True) or {}
+        status_raw = body.get("status")
+        from app.models.quality import QualityResultStatus
+        try:
+            decision = QualityResultStatus(status_raw)
+        except ValueError:
+            return jsonify({
+                "error": "Decision invalide. Les decisions valides sont CONFORME, "
+                         "NON_CONFORME, PARTIELLEMENT_CONFORME.",
+                "code": "INVALID_STATUS",
+            }), 400
+        ctl = quality_service.finalize_control(control_id, decision=decision.value)
         return jsonify(ctl.to_dict()), 200
 
     # Liberation manuelle d'un lot

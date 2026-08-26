@@ -154,8 +154,8 @@ export const stockAdjustmentsConfig: CrudResourceConfig<StockAdjustment> = {
     },
   },
   workflowActions: [
-    { action: "validate", label: "Valider", kind: "default", perm: "stock.adjust", confirm: { title: "Valider l'ajustement", description: "Confirmer la validation ?", confirmText: "Valider" } },
-    { action: "cancel", label: "Annuler", kind: "destructive", perm: "stock.adjust", confirm: { title: "Annuler", description: "Annuler l'ajustement ?", confirmText: "Annuler", destructive: true } },
+    { action: "validate", label: "Valider", kind: "default", perm: "stock.adjust", visible: (row) => row.status === "draft", confirm: { title: "Valider l'ajustement", description: "Confirmer la validation ?", confirmText: "Valider" } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "stock.adjust", visible: (row) => row.status === "draft", confirm: { title: "Annuler", description: "Annuler l'ajustement ?", confirmText: "Annuler", destructive: true } },
   ],
   archiveable: false,
 };
@@ -248,8 +248,8 @@ export const inventoriesConfig: CrudResourceConfig<Inventory> = {
     },
   },
   workflowActions: [
-    { action: "complete", label: "Compléter", kind: "default", perm: "stock.inventory", confirm: { title: "Compléter l'inventaire", description: "Marquer l'inventaire comme terminé ?", confirmText: "Compléter" } },
-    { action: "validate", label: "Valider", kind: "default", perm: "stock.inventory", confirm: { title: "Valider l'inventaire", description: "Valider les écarts ?", confirmText: "Valider" } },
+    { action: "complete", label: "Compléter", kind: "default", perm: "stock.inventory", visible: (row) => row.status === "draft", confirm: { title: "Compléter l'inventaire", description: "Marquer l'inventaire comme terminé ?", confirmText: "Compléter" } },
+    { action: "validate", label: "Valider", kind: "default", perm: "stock.inventory", visible: (row) => row.status === "complete", confirm: { title: "Valider l'inventaire", description: "Valider les écarts ?", confirmText: "Valider" } },
   ],
   archiveable: false,
 };

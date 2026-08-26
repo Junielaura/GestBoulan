@@ -117,6 +117,6 @@ export const recipesConfig: CrudResourceConfig<Recipe> = {
     },
   ],
   workflowActions: [
-    { action: "publish", label: "Publier", kind: "default", perm: "recipe.publish", confirm: { title: "Publier la recette", description: "Confirmer la publication ?", confirmText: "Publier" } },
+    { action: "publish", label: "Publier", kind: "default", perm: "recipe.publish", visible: (row) => row.status === "draft", confirm: { title: "Publier la recette", description: "Confirmer la publication ?", confirmText: "Publier" } },
   ],
 };

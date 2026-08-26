@@ -187,6 +187,6 @@ export const qualityControlsConfig: CrudResourceConfig<QualityControl> = {
     },
   ],
   workflowActions: [
-    { action: "finalize", label: "Finaliser", kind: "default", perm: "quality.control.finalize", confirm: { title: "Finaliser le contrôle", description: "Confirmer la finalisation ?", confirmText: "Finaliser" } },
+    { action: "finalize", label: "Finaliser", kind: "default", perm: "quality.control.finalize", visible: (row) => row.status === "DRAFT", confirm: { title: "Finaliser le contrôle", description: "Confirmer la finalisation ?", confirmText: "Finaliser" } },
   ],
 };

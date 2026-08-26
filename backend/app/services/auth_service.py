@@ -1,12 +1,21 @@
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from flask import current_app
 from flask_jwt_extended import create_access_token, create_refresh_token
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.errors.exceptions import BadRequestError, UnauthorizedError, ValidationError
 from app.extensions import db
 from app.models.security import RefreshToken, User
+
+
+def _access_token_lifetime_seconds():
+    """Durée de vie du token d'accès issue de la configuration (fallback 15 min)."""
+    val = current_app.config.get("JWT_ACCESS_TOKEN_EXPIRES", timedelta(minutes=15))
+    if isinstance(val, timedelta):
+        return int(val.total_seconds())
+    return int(val)
 
 
 class AuthService:
@@ -46,7 +55,7 @@ class AuthService:
             "access_token": access,
             "refresh_token": refresh,
             "token_type": "bearer",
-            "expires_in": 900,
+            "expires_in": _access_token_lifetime_seconds(),
             "user": user.to_dict(),
         }
 
@@ -62,7 +71,7 @@ class AuthService:
             identity=str(user.id),
             additional_claims={"username": user.username, "role_codes": user.role_codes},
         )
-        return {"access_token": access, "token_type": "bearer", "expires_in": 900}
+        return {"access_token": access, "token_type": "bearer", "expires_in": _access_token_lifetime_seconds()}
 
     @staticmethod
     def revoke_refresh_token(refresh_jti):

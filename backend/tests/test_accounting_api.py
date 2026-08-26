@@ -8,7 +8,7 @@ def _iso(date: str) -> str:
 
 class TestAccountCRUD:
     def test_create_account_success(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         payload = {"code": "101TEST", "name": "Compte Test", "account_type": "CAPITAL"}
         resp = client.post("/api/v1/accounting/accounts", json=payload, headers=headers)
         assert resp.status_code == 201
@@ -17,7 +17,7 @@ class TestAccountCRUD:
         assert data["is_active"] is True
 
     def test_list_accounts_contains_created(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         client.post(
             "/api/v1/accounting/accounts",
             json={"code": "102TEST", "name": "Compte Liste", "account_type": "ACTIF"},
@@ -29,7 +29,7 @@ class TestAccountCRUD:
         assert "102TEST" in codes
 
     def test_create_account_invalid_type(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         resp = client.post(
             "/api/v1/accounting/accounts",
             json={"code": "X", "name": "Bad", "account_type": "INCONNU"},
@@ -49,7 +49,7 @@ class TestAccountCRUD:
 
 class TestFiscalYearCRUD:
     def test_create_fiscal_year_success(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         payload = {
             "code": "FY2026",
             "name": "Exercice 2026",
@@ -88,7 +88,7 @@ class TestAccountingPeriodCRUD:
         return client.post("/api/v1/accounting/accounting-periods", json=payload, headers=headers)
 
     def test_create_period_and_close(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         fy = client.post(
             "/api/v1/accounting/fiscal-years",
             json={
@@ -108,7 +108,7 @@ class TestAccountingPeriodCRUD:
         assert close.get_json()["is_closed"] is True
 
     def test_close_period_permission_denied(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         fy = client.post(
             "/api/v1/accounting/fiscal-years",
             json={
@@ -130,14 +130,14 @@ class TestAccountingPeriodCRUD:
 
 class TestJournalCRUD:
     def test_create_journal_success(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         payload = {"code": "J-ACH", "name": "Journal Achat", "journal_type": "ACHAT"}
         resp = client.post("/api/v1/accounting/journals", json=payload, headers=headers)
         assert resp.status_code == 201
         assert resp.get_json()["code"] == "J-ACH"
 
     def test_create_journal_invalid_type(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         resp = client.post(
             "/api/v1/accounting/journals",
             json={"code": "J-BAD", "name": "Bad", "journal_type": "INCONNU"},
@@ -188,7 +188,7 @@ class TestJournalEntryLifecycle:
         return acc1["id"], acc2["id"], journal["id"], period["id"]
 
     def test_create_post_reverse_entry(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         acc1, acc2, journal_id, period_id = self._setup_refs(client, headers)
 
         entry = client.post(
@@ -222,7 +222,7 @@ class TestJournalEntryLifecycle:
         assert reverse_again.get_json()["error"]["code"] == "ALREADY_REVERSED"
 
     def test_reverse_unposted_entry_fails(self, client, auth_headers):
-        headers = auth_headers("admin")
+        headers = auth_headers("comptable")
         acc1, acc2, journal_id, period_id = self._setup_refs(client, headers)
 
         entry = client.post(

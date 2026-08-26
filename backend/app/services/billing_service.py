@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from flask import current_app
 
 from app.errors.exceptions import (
     ConflictError, NotFoundError, ValidationError,
@@ -14,6 +15,37 @@ from app.models.sales import SalesOrder, Delivery, Customer, SalesOrderStatus, D
 from app.models.purchasing import Supplier
 from app.services import reference_service
 from app.utils.audit import audit
+
+
+def _resolve_tax_rate():
+    """Résout le taux de TVA applicable depuis la configuration (TaxRate actif).
+
+    Ordre de résolution : (1) TaxRate actif et valide à la date du jour,
+    (2) DEFAULT_TAX_RATE de la configuration Flask, (3) 20% par défaut.
+    """
+    from datetime import datetime as _dt
+    from app.models.accounting import TaxRate
+    now = _dt.now(timezone.utc)
+    active = (
+        TaxRate.query
+        .filter(
+            TaxRate.is_active.is_(True),
+            TaxRate.valid_from <= now,
+            db.or_(TaxRate.valid_to.is_(None), TaxRate.valid_to >= now),
+        )
+        .order_by(TaxRate.valid_from.desc())
+        .first()
+    )
+    if active is not None:
+        return Decimal(str(active.rate))
+    default = None
+    try:
+        default = current_app.config.get("DEFAULT_TAX_RATE")
+    except Exception:
+        default = None
+    if default is None:
+        return Decimal("0.20")
+    return Decimal(str(default))
 
 
 # -- Invoice Service --
@@ -122,8 +154,7 @@ def create_invoice(data):
 
     # Recompute totals
     invoice.subtotal = sum(item.unit_total for item in invoice.items)
-    # Simple tax calculation (20% example, should be configurable)
-    invoice.tax_amount = invoice.subtotal * Decimal("0.20")
+    invoice.tax_amount = invoice.subtotal * _resolve_tax_rate()
     invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
 
     db.session.add(invoice)
@@ -149,7 +180,7 @@ def update_invoice(invoice_id, data):
             setattr(invoice, field, data[field])
     # Recompute totals
     invoice.subtotal = sum(item.unit_total for item in invoice.items)
-    invoice.tax_amount = invoice.subtotal * Decimal("0.20")
+    invoice.tax_amount = invoice.subtotal * _resolve_tax_rate()
     invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
     db.session.add(invoice)
     audit("update", "invoices", "Invoice", invoice.id, new_values=data)
@@ -159,13 +190,34 @@ def update_invoice(invoice_id, data):
 
 def issue_invoice(invoice_id):
     from app.models.billing import InvoiceStatus
+    from app.services.accounting_service import AccountingService
+
     invoice = get_invoice(invoice_id)
     if invoice.status != InvoiceStatus.DRAFT:
         raise ValidationError("Seule une facture en brouillon peut etre emissee.", code="INVOICE_NOT_DRAFT")
+
+    # Pré-émission : on passe la facture en ISSUED (flush, pas de commit) afin de
+    # pouvoir générer l'écriture comptable (créance) obligatoire dans la foulée,
+    # dans la même transaction logique que l'émission du document.
     old_status = invoice.status.value
     invoice.status = InvoiceStatus.ISSUED
     invoice.issue_date = datetime.now(timezone.utc)
     db.session.add(invoice)
+    db.session.flush()
+
+    # L'écriture comptable (créance 411 / 701) est OBLIGATOIRE : si la
+    # comptabilité n'est pas paramétrée (journal de ventes, période ouverte,
+    # comptes requis), on échoue proprement — la facture reste en brouillon et
+    # aucune créance orpheline n'est émise.
+    result = AccountingService.generate_entry_from_invoice(invoice.id)
+    if isinstance(result, tuple) and result[1] != 201:
+        reason = result[0].get("error") if isinstance(result[0], dict) else str(result[0])
+        db.session.rollback()
+        raise ValidationError(
+            f"Comptabilité non configurée : émission de la facture impossible ({reason}).",
+            code="ACCOUNTING_NOT_CONFIGURED",
+        )
+
     audit("status_change", "invoices", "Invoice", invoice.id,
           old_values={"status": old_status}, new_values={"status": "emise"})
     db.session.commit()
@@ -232,7 +284,7 @@ def record_payment(invoice_id, data):
         "amount": float(payment.amount),
     })
 
-    # Update invoice status
+    # Mise à jour du statut de la facture (flush, pas de commit).
     total_paid_after = total_paid + amount
     if total_paid_after >= invoice.total_amount and invoice.status != InvoiceStatus.PAID:
         invoice.status = InvoiceStatus.PAID
@@ -240,7 +292,22 @@ def record_payment(invoice_id, data):
     elif total_paid_after > 0 and invoice.status != InvoiceStatus.PARTIALLY_PAID:
         invoice.status = InvoiceStatus.PARTIALLY_PAID
 
-    db.session.add(payment)
+    db.session.add(invoice)
+    db.session.flush()
+
+    # L'écriture de règlement est OBLIGATOIRE : si la comptabilité n'est pas
+    # paramétrée, on échoue proprement — le paiement et le changement de statut
+    # de la facture sont annulés (aucune écriture orpheline).
+    from app.services.accounting_service import AccountingService
+    result = AccountingService.generate_entry_from_payment(payment.id)
+    if isinstance(result, tuple) and result[1] != 201:
+        reason = result[0].get("error") if isinstance(result[0], dict) else str(result[0])
+        db.session.rollback()
+        raise ValidationError(
+            f"Comptabilité non configurée : règlement impossible ({reason}).",
+            code="ACCOUNTING_NOT_CONFIGURED",
+        )
+
     db.session.commit()
     return invoice
 
@@ -341,8 +408,12 @@ def create_invoice_from_delivery(delivery_id):
     
     # Add delivery items
     for item in d.items:
+        product_label = "Produit"
+        so_item = item.sales_order_item
+        if so_item is not None and so_item.product is not None:
+            product_label = so_item.product.label
         data["items"].append({
-            "description": f"Livraison - {item.sales_order_item.product.label if item.sales_order_item.product else 'Produit'}",
+            "description": f"Livraison - {product_label}",
             "quantity": item.quantity,
             "unit_price": 0,
         })

@@ -8,8 +8,8 @@ class InvoiceItemSchema(Schema):
 
     description = fields.String(required=True, validate=validate.Length(min=1, max=200))
     quantity = fields.Decimal(required=True, as_string=True)
-    unit_price = fields.Decimal(required=True, as_string=True)
-    discount_percent = fields.Decimal(required=False, as_string=True, load_default=0)
+    unit_price = fields.Decimal(required=True, as_string=True, validate=validate.Range(min=0))
+    discount_percent = fields.Decimal(required=False, as_string=True, load_default=0, validate=validate.Range(min=0, max=100))
     unit_total = fields.Decimal(required=False, as_string=True)
 
 
