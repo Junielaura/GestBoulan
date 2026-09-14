@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useAuth, type User } from "@/store/authStore";
 import VentesPage from "@/app/dashboard/ventes/page";
+import ComptaPage from "@/app/dashboard/comptabilite/page";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -44,5 +45,26 @@ describe("VentesPage", () => {
     mockAuth(["dashboard.read"]);
     const { container } = render(<VentesPage />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+const INVOICES = {
+  items: [
+    { id: 1, reference: "FAC-001", invoice_type: "sale", status: "unpaid", issue_date: "2026-09-01", due_date: "2020-01-01", payment_date: null, subtotal: 10000, tax_amount: 1925, total_amount: 11925, discount_amount: 0, notes: null, customer_id: 1, supplier_id: null, cancelled_at: null },
+  ],
+  total: 1, page: 1, limit: 100,
+};
+
+describe("ComptaPage", () => {
+  it("affiche les KPI compta et les factures en retard", async () => {
+    mockAuth(["dashboard.read", "accounting.read"]);
+    vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string | Request) => {
+      const u = url instanceof Request ? url.url : String(url);
+      if (u.includes("lettrage")) return Promise.resolve(mockResponse({ items: [], total: 0 }));
+      return Promise.resolve(mockResponse(INVOICES));
+    }));
+    render(<ComptaPage />);
+    await waitFor(() => expect(screen.getByText("TVA collectée")).toBeDefined());
+    expect(screen.getByText("FAC-001")).toBeDefined();
   });
 });
