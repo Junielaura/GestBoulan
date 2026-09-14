@@ -27,8 +27,9 @@ export default function ProductionDashboardPage() {
   const inProduction = productionOrders.filter((o) => o.status === "en_production").length;
   const planned = productionOrders.filter((o) => o.status === "planifie" || o.status === "valide").length;
   const annualBudget = productionOrders.reduce((sum, o) => sum + (o.qty_prevue || 0), 0);
-  const ongoing = productionOrders
+  const ongoing = [...productionOrders]
     .filter((o) => o.status === "en_production" || o.status === "planifie" || o.status === "valide")
+    .sort((a, b) => b.id - a.id)
     .slice(0, 5);
 
   return (

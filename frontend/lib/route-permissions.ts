@@ -1,6 +1,7 @@
 // Table route -> permission requise (source : Sidebar.tsx + useRouteGuard).
 // Le préfixe le plus long gagne, donc les sous-dashboards prennent le pas sur /dashboard.
-export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: string }> = [
+import type { Permission } from "@/lib/rbac";
+export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Permission }> = [
   { prefix: "/dashboard/ventes", permission: "sales.read" },
   { prefix: "/dashboard/comptabilite", permission: "accounting.read" },
   { prefix: "/dashboard/production", permission: "production.read" },
@@ -24,8 +25,8 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: stri
   { prefix: "/account", permission: "dashboard.read" },
 ];
 
-export function permissionForPath(pathname: string): string | null {
-  let best: { prefix: string; permission: string } | null = null;
+export function permissionForPath(pathname: string): Permission | null {
+  let best: { prefix: string; permission: Permission } | null = null;
   for (const entry of ROUTE_PERMISSIONS) {
     if (pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)) {
       if (!best || entry.prefix.length > best.prefix.length) best = entry;

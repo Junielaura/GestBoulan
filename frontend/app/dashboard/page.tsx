@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { BadgePercent, Package, ShieldCheck, ShoppingCart, Folder, Clock, FileWarning, Users as UsersIcon, Wallet, Calendar, Ban } from "lucide-react";
+import { BadgePercent, Package, ShieldCheck, ShoppingCart, Folder, Clock, FileWarning, Users as UsersIcon, Wallet, Calendar, Landmark } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { KpiCard } from "@/components/shared/KpiCard";
@@ -119,9 +119,9 @@ export default function DashboardPage() {
     { label: "Commandes", href: "/sales/orders", icon: ShoppingCart, perm: "sales.read" },
     { label: "Livraisons", href: "/deliveries", icon: Folder, perm: "delivery.read" },
     { label: "Qualité", href: "/quality", icon: ShieldCheck, perm: "quality.read" },
-    { label: "Comptabilité", href: "/accounting", icon: Ban, perm: "accounting.read" },
+    { label: "Comptabilité", href: "/accounting", icon: Landmark, perm: "accounting.read" },
     { label: "Planning", href: "/production", icon: Calendar, perm: "production.read" },
-    { label: "Lettrage", href: "/billing/payments", icon: Wallet, perm: "billing.read" },
+    { label: "Lettrage", href: "/billing/payments", icon: Wallet, perm: "payment.read" },
   ];
   const perms = usePermissions(shortcuts.map((s) => s.perm));
   const visibleShortcuts = shortcuts.filter((s) => perms[s.perm]);
@@ -145,6 +145,7 @@ export default function DashboardPage() {
       <div className="mt-6">
         <h2 className="mb-3 text-sm font-medium text-muted-foreground">Dashboards par module</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {perms["sales.read"] && (
           <Link href="/dashboard/ventes" className="flex items-center gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-brand hover:bg-brand/5">
             <ShoppingCart className="h-5 w-5 text-brand" />
             <span>
@@ -152,6 +153,8 @@ export default function DashboardPage() {
               <span className="block text-xs text-muted-foreground">CA, commandes, pipeline</span>
             </span>
           </Link>
+          )}
+          {perms["accounting.read"] && (
           <Link href="/dashboard/comptabilite" className="flex items-center gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-brand hover:bg-brand/5">
             <Folder className="h-5 w-5 text-brand" />
             <span>
@@ -159,6 +162,8 @@ export default function DashboardPage() {
               <span className="block text-xs text-muted-foreground">TVA, impayés, lettrage</span>
             </span>
           </Link>
+          )}
+          {perms["production.read"] && (
           <Link href="/dashboard/production" className="flex items-center gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-brand hover:bg-brand/5">
             <Package className="h-5 w-5 text-brand" />
             <span>
@@ -166,11 +171,15 @@ export default function DashboardPage() {
               <span className="block text-xs text-muted-foreground">OF, avancement, quantités</span>
             </span>
           </Link>
+          )}
         </div>
       </div>
 
       <div className="mt-6">
         <h2 className="mb-3 text-sm font-medium text-muted-foreground">Alertes</h2>
+        {alerts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Aucune alerte.</p>
+        ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {alerts.map((alert) => (
             <div
@@ -191,6 +200,7 @@ export default function DashboardPage() {
             </div>
           ))}
         </div>
+        )}
       </div>
 
       <h2 className="mb-3 mt-8 text-sm font-medium text-muted-foreground">Raccourcis</h2>

@@ -27,7 +27,7 @@ export default function VentesDashboardPage() {
   const shippedOrders = orders.filter((o) => o.status === "delivered" || o.status === "shipped").length;
   const pendingOrders = orders.filter((o) => o.status === "draft" || o.status === "validated").length;
   const avgTicket = orders.length > 0 ? totalRevenue / orders.length : 0;
-  const recentOrders = orders.slice(0, 5);
+  const recentOrders = [...orders].sort((a, b) => b.id - a.id).slice(0, 5);
 
   return (
     <AppShell>

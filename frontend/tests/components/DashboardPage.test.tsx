@@ -18,7 +18,7 @@ describe("DashboardPage", () => {
       user: {
         id: 1, username: "admin", email: "admin@gestboulan.local", full_name: "Admin",
         is_active: true, roles: ["ADMINISTRATEUR"],
-        permissions: ["dashboard.read", "sales.read", "production.read"],
+        permissions: ["dashboard.read", "sales.read", "production.read", "accounting.read"],
         last_login_at: null, created_at: null,
       } satisfies User,
       isAuthenticated: true, isLoading: false, error: null,

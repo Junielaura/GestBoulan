@@ -42,10 +42,10 @@ describe("VentesPage", () => {
     await waitFor(() => expect(screen.getByText("CMD-001")).toBeDefined());
     await waitFor(() => expect(screen.getByText("Client A")).toBeDefined());
   });
-  it("rend null sans la permission sales.read", () => {
+  it("rend null sans la permission sales.read", async () => {
     mockAuth(["dashboard.read"]);
     const { container } = render(<VentesPage />);
-    expect(container.firstChild).toBeNull();
+    await waitFor(() => expect(container.firstChild).toBeNull());
   });
 });
 
@@ -68,6 +68,11 @@ describe("ComptaPage", () => {
     await waitFor(() => expect(screen.getByText("TVA collectée")).toBeDefined());
     await waitFor(() => expect(screen.getByText("FAC-001")).toBeDefined());
   });
+  it("rend null sans la permission accounting.read", async () => {
+    mockAuth(["dashboard.read"]);
+    const { container } = render(<ComptaPage />);
+    await waitFor(() => expect(container.firstChild).toBeNull());
+  });
 });
 
 const PROD_ORDERS = {
@@ -86,5 +91,10 @@ describe("ProductionPage", () => {
     await waitFor(() => expect(screen.getByText("Ordres fabrication")).toBeDefined());
     await waitFor(() => expect(screen.getByText("OF-001")).toBeDefined());
     await waitFor(() => expect(screen.getByText("Pain classique")).toBeDefined());
+  });
+  it("rend null sans la permission production.read", async () => {
+    mockAuth(["dashboard.read"]);
+    const { container } = render(<ProductionPage />);
+    await waitFor(() => expect(container.firstChild).toBeNull());
   });
 });
