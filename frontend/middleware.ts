@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { permissionForPath } from "@/lib/route-permissions";
 
 /**
  * Middleware de protection des routes (correctif audit M8 — défense en profondeur, §23).
@@ -24,27 +25,6 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const TOKEN_COOKIE = "token";
 const LOGIN_URL = "/auth/login";
-
-// Route -> permission requise (inspiré de Sidebar.tsx:42-68 et useRouteGuard).
-const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: string }> = [
-  { prefix: "/dashboard", permission: "dashboard.read" },
-  { prefix: "/references/products", permission: "product.read" },
-  { prefix: "/references/raw-materials", permission: "raw_material.read" },
-  { prefix: "/references/product-categories", permission: "product_category.read" },
-  { prefix: "/references/raw-material-categories", permission: "raw_material_category.read" },
-  { prefix: "/references/units", permission: "unit.read" },
-  { prefix: "/purchases", permission: "purchase.read" },
-  { prefix: "/stock", permission: "stock.read" },
-  { prefix: "/recipes", permission: "recipe.read" },
-  { prefix: "/production", permission: "production.read" },
-  { prefix: "/traceability", permission: "traceability.read" },
-  { prefix: "/quality", permission: "quality.read" },
-  { prefix: "/sales", permission: "sales.read" },
-  { prefix: "/billing", permission: "invoice.read" },
-  { prefix: "/accounting", permission: "accounting.read" },
-  { prefix: "/settings", permission: "settings.update" },
-  { prefix: "/account", permission: "dashboard.read" },
-];
 
 function base64UrlDecode(input: string): string {
   const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
@@ -76,19 +56,6 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 function isExpired(payload: Record<string, unknown>): boolean {
   const exp = payload.exp;
   return typeof exp === "number" && Date.now() / 1000 >= exp;
-}
-
-function permissionForPath(pathname: string): string | null {
-  let best: { prefix: string; permission: string } | null = null;
-  for (const entry of ROUTE_PERMISSIONS) {
-    if (
-      pathname === entry.prefix ||
-      pathname.startsWith(`${entry.prefix}/`)
-    ) {
-      if (!best || entry.prefix.length > best.prefix.length) best = entry;
-    }
-  }
-  return best ? best.permission : null;
 }
 
 export function middleware(request: NextRequest) {
