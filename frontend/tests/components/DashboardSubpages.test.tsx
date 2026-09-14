@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useAuth, type User } from "@/store/authStore";
 import VentesPage from "@/app/dashboard/ventes/page";
 import ComptaPage from "@/app/dashboard/comptabilite/page";
+import ProductionPage from "@/app/dashboard/production/page";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -66,5 +67,24 @@ describe("ComptaPage", () => {
     render(<ComptaPage />);
     await waitFor(() => expect(screen.getByText("TVA collectée")).toBeDefined());
     expect(screen.getByText("FAC-001")).toBeDefined();
+  });
+});
+
+const PROD_ORDERS = {
+  items: [
+    { id: 1, reference: "OF-001", product_id: 1, product_label: "Pain classique", recipe_version_id: 1, work_center_id: null, qty_prevue: 500, qty_produite: 100, qty_rejetee: 0, pertes_qty: 0, rendement: null, status: "en_production", priority: "normale", is_urgent: false, date_planifiee: null },
+    { id: 2, reference: "OF-002", product_id: 2, product_label: "Baguette", recipe_version_id: 1, work_center_id: null, qty_prevue: 300, qty_produite: 0, qty_rejetee: 0, pertes_qty: 0, rendement: null, status: "planifie", priority: "normale", is_urgent: false, date_planifiee: null },
+  ],
+  total: 2, page: 1, limit: 100,
+};
+
+describe("ProductionPage", () => {
+  it("affiche les KPI production et les OF en cours", async () => {
+    mockAuth(["dashboard.read", "production.read"]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse(PROD_ORDERS)));
+    render(<ProductionPage />);
+    await waitFor(() => expect(screen.getByText("Ordres fabrication")).toBeDefined());
+    expect(screen.getByText("OF-001")).toBeDefined();
+    expect(screen.getByText("Pain classique")).toBeDefined();
   });
 });
