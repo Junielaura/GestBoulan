@@ -39,8 +39,8 @@ describe("VentesPage", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse(ORDERS)));
     render(<VentesPage />);
     await waitFor(() => expect(screen.getByText("Chiffre d'affaires")).toBeDefined());
-    expect(screen.getByText("CMD-001")).toBeDefined();
-    expect(screen.getByText("Client A")).toBeDefined();
+    await waitFor(() => expect(screen.getByText("CMD-001")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("Client A")).toBeDefined());
   });
   it("rend null sans la permission sales.read", () => {
     mockAuth(["dashboard.read"]);
@@ -66,7 +66,7 @@ describe("ComptaPage", () => {
     }));
     render(<ComptaPage />);
     await waitFor(() => expect(screen.getByText("TVA collectée")).toBeDefined());
-    expect(screen.getByText("FAC-001")).toBeDefined();
+    await waitFor(() => expect(screen.getByText("FAC-001")).toBeDefined());
   });
 });
 
@@ -84,7 +84,7 @@ describe("ProductionPage", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(mockResponse(PROD_ORDERS)));
     render(<ProductionPage />);
     await waitFor(() => expect(screen.getByText("Ordres fabrication")).toBeDefined());
-    expect(screen.getByText("OF-001")).toBeDefined();
-    expect(screen.getByText("Pain classique")).toBeDefined();
+    await waitFor(() => expect(screen.getByText("OF-001")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("Pain classique")).toBeDefined());
   });
 });
