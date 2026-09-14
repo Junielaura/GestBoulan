@@ -40,7 +40,18 @@ interface NavItemDef {
 }
 
 const NAV_ITEMS: NavItemDef[] = [
-  { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.read" },
+  {
+    label: "Tableau de bord",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+    permission: "dashboard.read",
+    submenu: [
+      { label: "Vue globale", href: "/dashboard", permission: "dashboard.read" },
+      { label: "Ventes", href: "/dashboard/ventes", permission: "sales.read" },
+      { label: "Comptabilité", href: "/dashboard/comptabilite", permission: "accounting.read" },
+      { label: "Production", href: "/dashboard/production", permission: "production.read" },
+    ],
+  },
   {
     label: "Référentiels",
     href: "/references/products",
