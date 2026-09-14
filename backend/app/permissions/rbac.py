@@ -5,6 +5,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from app.errors.exceptions import ForbiddenError, UnauthorizedError
 from app.extensions import db
 from app.models.security import User
+from app.utils.audit import audit
 
 
 def get_current_user():
@@ -28,6 +29,9 @@ def require_permission(permission_code):
         def wrapper(*args, **kwargs):
             user = get_current_user()
             if not user.has_permission(permission_code):
+                audit("403", "rbac", "Permission", None,
+                      old_values={"required": permission_code},
+                      user_id=user.id, result="DENIED")
                 raise ForbiddenError(
                     f"Permission requise : {permission_code}", code="PERMISSION_DENIED"
                 )

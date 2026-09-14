@@ -107,7 +107,7 @@ class PurchaseOrderItem(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     purchase_order_id = db.Column(db.Integer, db.ForeignKey("purchase_orders.id"), nullable=False, index=True)
-    raw_material_id = db.Column(db.Integer, nullable=False)
+    raw_material_id = db.Column(db.Integer, db.ForeignKey("raw_materials.id"), nullable=False)
     quantity = db.Column(db.Numeric(14, 2), nullable=False)
     unit_price = db.Column(db.Numeric(14, 2), nullable=False)
     quantity_received = db.Column(db.Numeric(14, 2), nullable=False, default=0)
@@ -131,6 +131,10 @@ class GoodsReceipt(db.Model):
     reference = db.Column(db.String(40), unique=True, nullable=False, index=True)
     purchase_order_id = db.Column(db.Integer, db.ForeignKey("purchase_orders.id"), nullable=False, index=True)
     delivered_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    status = db.Column(
+        db.Enum(GoodsReceiptStatus, values_callable=ENUM_VALUES),
+        nullable=False, default=GoodsReceiptStatus.PENDING,
+    )
     comment = db.Column(db.Text, nullable=True)
 
     items = db.relationship("GoodsReceiptItem", backref="goods_receipt", lazy="selectin", cascade="all, delete-orphan")
@@ -141,6 +145,7 @@ class GoodsReceipt(db.Model):
             "reference": self.reference,
             "purchase_order_id": self.purchase_order_id,
             "delivered_at": self.delivered_at.isoformat() if self.delivered_at else None,
+            "status": self.status.value if isinstance(self.status, GoodsReceiptStatus) else self.status,
             "comment": self.comment,
         }
 

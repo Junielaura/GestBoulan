@@ -65,7 +65,7 @@ def build_recipes_blueprint():
         return jsonify(recipe_service.get_recipe(recipe.id)), 200
 
     @bp.post("/<int:recipe_id>/publish", endpoint="publish")
-    @require_permission("recipe.version")
+    @require_permission("recipe.publish")
     def _publish(recipe_id):
         version_id = (request.get_json(silent=True) or {}).get("version_id")
         recipe = recipe_service.publish_recipe(recipe_id, version_id=version_id)

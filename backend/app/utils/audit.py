@@ -5,7 +5,7 @@ from app.extensions import db
 from app.models.audit import AuditLog
 
 
-def audit(action, module, entity, entity_id=None, old_values=None, new_values=None, user_id=None):
+def audit(action, module, entity, entity_id=None, old_values=None, new_values=None, user_id=None, result=None):
     if user_id is None:
         try:
             identity = get_jwt_identity()
@@ -19,6 +19,7 @@ def audit(action, module, entity, entity_id=None, old_values=None, new_values=No
         module=module,
         entity=entity,
         entity_id=str(entity_id) if entity_id is not None else None,
+        result=result,
         old_values=old_values,
         new_values=new_values,
         ip_address=request.remote_addr if request else None,

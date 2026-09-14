@@ -70,7 +70,7 @@ def deactivate(user_id):
 
 
 @bp.post("/<int:user_id>/activate")
-@require_permission("user.deactivate")
+@require_permission("user.activate")
 def activate(user_id):
     user = UserService.set_active(user_id, True)
     return jsonify(user.to_dict()), 200

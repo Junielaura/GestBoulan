@@ -29,23 +29,6 @@ class ProductionScheduleStatus(PyEnum):
     REPORTEE = "reportee"
 
 
-_ORDER_TRANSITIONS = {
-    ProductionOrderStatus.BROUILLON: {ProductionOrderStatus.PLANIFIE, ProductionOrderStatus.ANNULE},
-    ProductionOrderStatus.PLANIFIE: {ProductionOrderStatus.VALIDE, ProductionOrderStatus.ANNULE},
-    ProductionOrderStatus.VALIDE: {ProductionOrderStatus.PREPARATION, ProductionOrderStatus.ANNULE},
-    ProductionOrderStatus.PREPARATION: {ProductionOrderStatus.EN_PRODUCTION},
-    ProductionOrderStatus.EN_PRODUCTION: {ProductionOrderStatus.CONTROLE_QUALITE},
-    ProductionOrderStatus.CONTROLE_QUALITE: {ProductionOrderStatus.TERMINE},
-    ProductionOrderStatus.TERMINE: {ProductionOrderStatus.LIBERE},
-    ProductionOrderStatus.LIBERE: set(),
-    ProductionOrderStatus.ANNULE: set(),
-}
-
-
-def order_can_transition(frm, to):
-    return to in _ORDER_TRANSITIONS.get(frm, set())
-
-
 class WorkCenter(db.Model):
     __tablename__ = "work_centers"
 

@@ -6,7 +6,7 @@ from app.permissions.rbac import require_permission
 from app.schemas.billing import (
     InvoiceItemSchema, InvoiceCreateSchema, InvoiceIssueSchema, InvoiceUpdateSchema,
     PaymentSchema, PaymentCreateSchema, PaymentMethodSchema, PaymentMethodCreateSchema,
-    CreditNoteSchema, CreditNoteCreateSchema,
+    CreditNoteSchema, CreditNoteCreateSchema, LettrageCreateSchema,
 )
 from app.services import billing_service
 
@@ -159,5 +159,19 @@ def build_billing_blueprint():
         supplier_id = data.get("supplier_id")
         invoice = billing_service.create_supplier_invoice(supplier_id, data)
         return jsonify(invoice.to_dict()), 201
+
+    @bp.get("/lettrage-stats", endpoint="get_lettrage_stats")
+    @require_permission("billing.read")
+    def _get_lettrage_stats():
+        result = billing_service.get_lettrage_stats()
+        return jsonify({"items": [result], "total": 1, "page": 1, "limit": 1}), 200
+
+    @bp.post("/lettrage", endpoint="create_lettrage")
+    @require_permission("billing.read")
+    def _create_lettrage():
+        schema = LettrageCreateSchema()
+        data = schema.load(request.get_json(silent=True) or {})
+        lettrage = billing_service.create_lettrage(data)
+        return jsonify(lettrage.to_dict()), 201
 
     return bp

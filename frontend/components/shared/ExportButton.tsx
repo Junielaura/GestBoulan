@@ -8,6 +8,8 @@ interface ExportButtonProps {
   filename: string;
   columns: { header: string; key: string }[];
   data: Record<string, unknown>[];
+  fetchData?: (params: any) => Promise<any[]>;
+  fetchParams?: any;
   disabled?: boolean;
   label?: string;
 }
@@ -26,9 +28,10 @@ function toCsv(rows: Record<string, unknown>[], columns: { header: string; key: 
   return [header, ...body].join("\n");
 }
 
-export function ExportButton({ filename, columns, data, disabled, label = "Exporter" }: ExportButtonProps) {
-  const handleExport = () => {
-    const csv = "\uFEFF" + toCsv(data, columns);
+export function ExportButton({ filename, columns, data, fetchData, fetchParams, disabled, label = "Exporter" }: ExportButtonProps) {
+  const handleExport = async () => {
+    const rows = fetchData ? await fetchData(fetchParams) : data;
+    const csv = "\uFEFF" + toCsv(rows, columns);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -41,7 +44,7 @@ export function ExportButton({ filename, columns, data, disabled, label = "Expor
   };
 
   return (
-    <Button type="button" variant="outline" onClick={handleExport} disabled={disabled || data.length === 0}>
+    <Button type="button" variant="outline" onClick={handleExport} disabled={disabled || (fetchData ? false : data.length === 0)}>
       <Download className="h-4 w-4" />
       {label}
     </Button>

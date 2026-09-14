@@ -23,7 +23,7 @@ export default function PurchasesPage() {
         <ResourceCrudPage config={{ ...purchaseOrdersConfig, embedded: true }} />
       </TabsContent>
       <TabsContent value="receipts" className="mt-4">
-        <ResourceCrudPage config={goodsReceiptsConfig} />
+        <ResourceCrudPage config={{ ...goodsReceiptsConfig, embedded: true }} />
       </TabsContent>
       <TabsContent value="suppliers" className="mt-4">
         <ResourceCrudPage config={{ ...suppliersConfig, embedded: true }} />

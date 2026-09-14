@@ -57,6 +57,7 @@ class GoodsReceiptItemSchema(Schema):
 
 class GoodsReceiptCreateSchema(Schema):
     purchase_order_id = fields.Integer(required=True)
+    status = fields.String(load_default="pending", validate=validate.OneOf(["pending", "partial", "complete"]))
     delivered_at = fields.DateTime(required=False, allow_none=True, load_default=None)
     comment = fields.String(required=False, allow_none=True, load_default=None)
     items = fields.List(fields.Nested(GoodsReceiptItemSchema), required=True, validate=validate.Length(min=1, error="Une réception doit contenir au moins un article."))

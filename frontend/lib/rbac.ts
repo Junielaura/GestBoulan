@@ -1,119 +1,35 @@
-// RBAC (Role-Based Access Control) pour le frontend GestBoulan
-// Source unique de vérité des permissions (corrige l'audit M8 : code mort + typage large).
-// Toutes les permissions réellement utilisées dans Sidebar.tsx, useRouteGuard et
-// services/crud/configs/* sont listées ici en union TypeScript EXHAUSTIVE.
-
 export type Permission =
-  | "accounting.cancel"
-  | "accounting.close_period"
-  | "accounting.create"
-  | "accounting.delete"
-  | "accounting.read"
-  | "accounting.reverse"
-  | "accounting.update"
-  | "accounting.validate"
-  | "credit_note.create"
-  | "credit_note.delete"
-  | "credit_note.read"
-  | "credit_note.update"
-  | "customer.create"
-  | "customer.delete"
-  | "customer.read"
-  | "customer.reactivate"
-  | "customer.update"
-  | "dashboard.read"
-  | "delivery.create"
-  | "delivery.read"
-  | "delivery.validate"
-  | "invoice.cancel"
-  | "invoice.create"
-  | "invoice.issue"
-  | "invoice.read"
-  | "invoice.update"
-  | "inventory.read"
-  | "payment.create"
-  | "payment.delete"
-  | "payment.read"
-  | "payment.update"
-  | "product.read"
-  | "product_category.create"
-  | "product_category.delete"
-  | "product_category.read"
-  | "product_category.update"
-  | "production.cancel"
-  | "production.complete"
-  | "production.create"
-  | "production.delete"
-  | "production.losses"
-  | "production.plan"
-  | "production.read"
-  | "production.release"
-  | "production.start"
-  | "production.to_quality"
-  | "production.update"
-  | "production.validate"
-  | "purchase.cancel"
-  | "purchase.create"
-  | "purchase.read"
-  | "purchase.send"
-  | "purchase.update"
-  | "purchase.validate"
-  | "quality.block"
-  | "quality.control.create"
-  | "quality.control.delete"
-  | "quality.control.finalize"
-  | "quality.control.read"
-  | "quality.control.update"
-  | "quality.criterion.read"
-  | "quality.create"
-  | "quality.read"
-  | "quality.update"
-  | "raw_material.read"
-  | "raw_material_category.create"
-  | "raw_material_category.delete"
-  | "raw_material_category.read"
-  | "raw_material_category.update"
-  | "recipe.create"
-  | "recipe.delete"
-  | "recipe.publish"
-  | "recipe.read"
-  | "recipe.update"
-  | "recipe.version"
-  | "report.read"
-  | "role.create"
-  | "role.delete"
-  | "role.read"
-  | "role.update"
-  | "sales.cancel"
-  | "sales.create"
-  | "sales.prepare"
-  | "sales.read"
-  | "sales.ready"
-  | "sales.reserve"
-  | "sales.ship"
-  | "sales.update"
-  | "sales.validate"
-  | "settings.theme"
-  | "settings.update"
-  | "stock.adjust"
-  | "stock.inventory"
-  | "stock.location"
-  | "stock.read"
-  | "supplier.create"
-  | "supplier.delete"
-  | "supplier.read"
-  | "supplier.update"
+  | "user.read" | "user.create" | "user.update" | "user.deactivate" | "user.activate"
+  | "role.read" | "role.create" | "role.update"
+  | "settings.update" | "settings.theme"
+  | "product.read" | "product.create" | "product.update" | "product.delete"
+  | "raw_material.read" | "raw_material.create" | "raw_material.update" | "raw_material.delete"
+  | "supplier.read" | "supplier.create" | "supplier.update" | "supplier.delete"
+  | "customer.read" | "customer.create" | "customer.update" | "customer.delete" | "customer.reactivate"
+  | "stock.read" | "stock.adjust" | "stock.movement" | "stock.inventory" | "stock.location"
+  | "recipe.read" | "recipe.create" | "recipe.update" | "recipe.version" | "recipe.publish"
+  | "purchase.read" | "purchase.create" | "purchase.update" | "purchase.validate" | "purchase.send" | "purchase.cancel"
+  | "receipt.read" | "receipt.create" | "receipt.update" | "receipt.cancel"
+  | "production.read" | "production.create" | "production.update" | "production.plan" | "production.validate"
+  | "production.start" | "production.complete" | "production.cancel" | "production.to_quality" | "production.losses" | "production.release"
+  | "quality.read" | "quality.create" | "quality.update"
+  | "quality.block" | "quality.criterion.read" | "quality.criterion.create" | "quality.criterion.update"
+  | "quality.control.read" | "quality.control.create" | "quality.control.finalize"
+  | "quality.batch.release"
   | "traceability.read"
-  | "unit.create"
-  | "unit.delete"
-  | "unit.read"
-  | "unit.update"
-  | "user.activate"
-  | "user.create"
-  | "user.deactivate"
-  | "user.read"
-  | "user.roles"
-  | "user.update";
+  | "sales.read" | "sales.create" | "sales.update" | "sales.validate" | "sales.ready"
+  | "sales.reserve" | "sales.prepare" | "sales.ship" | "sales.cancel"
+  | "delivery.read" | "delivery.create" | "delivery.update" | "delivery.prepare" | "delivery.ship" | "delivery.cancel"
+  | "invoice.read" | "invoice.create" | "invoice.update" | "invoice.issue" | "invoice.cancel"
+  | "credit_note.read" | "credit_note.create" | "credit_note.update" | "credit_note.delete"
+  | "payment.read" | "payment.create" | "payment.update" | "payment.delete"
+  | "billing.read" | "accounting.read" | "accounting.create" | "accounting.update" | "accounting.validate" | "accounting.close_period" | "accounting.reverse"
+  | "expense.read" | "expense.create"
+  | "report.read" | "dashboard.read"
+  | "notification.read" | "audit.read"
+  | "unit.read" | "unit.create" | "unit.update" | "unit.delete"
+  | "product_category.read" | "product_category.create" | "product_category.update" | "product_category.delete"
+  | "raw_material_category.read" | "raw_material_category.create" | "raw_material_category.update" | "raw_material_category.delete";
 
 export type Role =
   | "ADMINISTRATEUR"
@@ -125,70 +41,119 @@ export type Role =
   | "RESPONSABLE_QUALITE"
   | "OPERATEUR";
 
-/**
- * Vérifie si un rôle a une permission donnée
- * @param permission La permission à vérifier
- * @param role Le rôle de l'utilisateur
- * @returns true si l'utilisateur a la permission, false sinon
- */
 export const hasPermission = (permission: Permission, role: Role): boolean => {
   const rolePermissions: Record<Role, Permission[]> = {
     ADMINISTRATEUR: [
-      "accounting.read", "accounting.create", "accounting.validate", "accounting.close_period",
-      "sales.read", "sales.create", "sales.validate",
-      "delivery.read", "delivery.create", "delivery.validate",
-      "purchase.read", "purchase.create", "purchase.validate",
-      "inventory.read", "stock.adjust",
-      "quality.read", "quality.create", "quality.update", "quality.block", "quality.criterion.read",
+      "user.read", "user.create", "user.update", "user.deactivate", "user.activate",
+      "role.read", "role.create", "role.update",
+      "settings.update", "settings.theme",
+      "product.read", "product.create", "product.update", "product.delete",
+      "raw_material.read", "raw_material.create", "raw_material.update", "raw_material.delete",
+      "supplier.read", "supplier.create", "supplier.update", "supplier.delete",
+      "customer.read", "customer.create", "customer.update", "customer.delete", "customer.reactivate",
+      "stock.read", "stock.adjust", "stock.movement", "stock.inventory", "stock.location",
+      "recipe.read", "recipe.create", "recipe.update", "recipe.version",
+      "purchase.read", "purchase.create", "purchase.update",
+      "receipt.read", "receipt.create", "receipt.update", "receipt.cancel",
+      "quality.read", "quality.create", "quality.update",
+      "quality.criterion.read", "quality.criterion.create", "quality.criterion.update",
+      "quality.control.read",
+      "traceability.read",
+      "unit.read", "unit.create", "unit.update", "unit.delete",
+      "product_category.read", "product_category.create", "product_category.update", "product_category.delete",
+      "raw_material_category.read", "raw_material_category.create", "raw_material_category.update", "raw_material_category.delete",
+      "invoice.read",
+      "payment.read",
+      "billing.read",
       "report.read", "dashboard.read",
-      "product.read", "raw_material.read", "production.read", "production.start",
-      "customer.read", "supplier.read", "user.read", "role.read",
+      "notification.read", "audit.read",
     ],
     DIRECTEUR: [
-      "accounting.validate", "accounting.close_period",
-      "sales.create", "sales.validate",
-      "delivery.create", "delivery.validate",
-      "purchase.create", "purchase.validate",
-      "inventory.read", "stock.adjust",
+      "product.read", "raw_material.read", "raw_material_category.read",
+      "supplier.read", "customer.read",
+      "stock.read", "stock.adjust", "stock.inventory", "stock.location",
+      "recipe.read",
+      "purchase.read", "purchase.create", "purchase.validate", "purchase.send", "purchase.cancel",
+      "production.read", "production.plan", "production.validate",
+      "sales.read", "sales.create", "sales.validate", "sales.ready", "sales.reserve", "sales.prepare", "sales.ship", "sales.cancel",
+      "delivery.read", "delivery.create", "delivery.update",
       "quality.read", "quality.update", "quality.block", "quality.criterion.read",
+      "traceability.read",
+      "invoice.read", "credit_note.read",
+      "payment.read", "billing.read",
       "report.read", "dashboard.read",
-      "product.read", "raw_material.read", "production.read", "production.start",
-      "customer.read", "supplier.read",
+      "notification.read",
+      "receipt.update", "receipt.cancel", "recipe.publish",
     ],
     COMPTABLE: [
-      "accounting.read", "accounting.create", "accounting.validate", "accounting.close_period",
+      "product.read", "customer.read", "supplier.read",
+      "invoice.read", "invoice.create", "invoice.update", "invoice.issue", "invoice.cancel",
+      "credit_note.read", "credit_note.create", "credit_note.update", "credit_note.delete",
+      "payment.read", "payment.create", "payment.update", "payment.delete",
+      "billing.read",
+      "expense.read", "expense.create",
+      "accounting.read", "accounting.create", "accounting.update", "accounting.validate", "accounting.close_period", "accounting.reverse",
       "report.read", "dashboard.read",
+      "notification.read", "settings.theme",
     ],
     COMMERCIAL: [
-      "sales.read", "sales.create", "sales.validate",
-      "delivery.read", "delivery.create",
-      "product.read", "customer.read",
-      "report.read", "dashboard.read",
+      "product.read", "customer.read", "customer.create", "customer.update", "customer.reactivate",
+      "sales.read", "sales.create", "sales.update", "sales.validate",
+      "sales.reserve", "sales.prepare", "sales.ready", "sales.ship", "sales.cancel",
+      "purchase.cancel",
+      "delivery.read", "delivery.create", "delivery.update", "delivery.prepare", "delivery.ship", "delivery.cancel",
+      "invoice.read",
+      "billing.read",
+      "stock.read", "report.read", "dashboard.read",
+      "notification.read",
+      "receipt.read", "receipt.update", "receipt.cancel",
     ],
     MAGASINIER: [
-      "inventory.read", "stock.adjust", "stock.read", "stock.inventory", "stock.location",
-      "product.read", "raw_material.read",
+      "product.read", "raw_material.read", "raw_material.create", "raw_material.update", "raw_material.delete",
+      "raw_material_category.read", "raw_material_category.create", "raw_material_category.update", "raw_material_category.delete",
+      "unit.read", "unit.create", "unit.update", "unit.delete",
+      "supplier.read", "supplier.create", "supplier.update", "supplier.delete",
+      "stock.read", "stock.adjust", "stock.movement", "stock.inventory", "stock.location",
+      "purchase.read", "purchase.create", "purchase.update",
+      "receipt.read", "receipt.create", "receipt.update", "receipt.cancel",
+      "production.read", "traceability.read",
+      "quality.read", "quality.criterion.read", "quality.control.read",
+      "delivery.read", "delivery.create", "delivery.update", "delivery.prepare", "delivery.ship", "delivery.cancel",
       "report.read", "dashboard.read",
+      "notification.read",
     ],
     RESPONSABLE_PRODUCTION: [
       "product.read", "raw_material.read",
-      "purchase.read", "purchase.create", "purchase.validate",
-      "production.read", "production.start", "production.plan", "production.release",
-      "production.complete", "production.to_quality", "production.losses", "production.validate",
-      "quality.read", "quality.criterion.read",
+      "product_category.read", "product_category.create", "product_category.update", "product_category.delete",
+      "recipe.read", "recipe.create", "recipe.update", "recipe.version", "recipe.publish",
+      "stock.read",
+      "purchase.read", "purchase.create", "purchase.update", "purchase.validate", "purchase.send", "purchase.cancel",
+      "receipt.read", "receipt.create", "receipt.update", "receipt.cancel",
+      "production.read", "production.create", "production.update", "production.plan",
+      "production.validate", "production.start", "production.complete", "production.cancel",
+      "production.to_quality", "production.losses", "production.release",
+      "quality.read", "quality.criterion.read", "quality.control.read",
+      "traceability.read",
       "report.read", "dashboard.read",
+      "notification.read",
+      "sales.read",
     ],
     RESPONSABLE_QUALITE: [
+      "product.read", "raw_material.read", "stock.read", "production.read",
       "quality.read", "quality.create", "quality.update",
-      "quality.block", "quality.criterion.read", "quality.control.read",
-      "quality.control.create", "quality.control.update", "quality.control.delete", "quality.control.finalize",
+      "quality.block", "quality.criterion.read", "quality.criterion.create", "quality.criterion.update",
+      "quality.control.read", "quality.control.create", "quality.control.finalize",
+      "quality.batch.release",
+      "traceability.read",
       "report.read", "dashboard.read",
+      "notification.read",
+      "receipt.read",
     ],
     OPERATEUR: [
-      "product.read", "raw_material.read",
-      "production.read", "production.start",
+      "product.read", "raw_material.read", "recipe.read", "stock.read",
+      "production.read", "production.start", "production.complete",
       "quality.read",
-      "report.read", "dashboard.read",
+      "notification.read", "user.activate",
     ],
   };
 
@@ -196,21 +161,10 @@ export const hasPermission = (permission: Permission, role: Role): boolean => {
   return permissionsList.includes(permission);
 };
 
-/**
- * Hook personnalisé pour vérifier les permissions
- * @param permission La permission à vérifier
- * @returns Une fonction qui prend le rôle et retourne boolean
- */
 export const useHasPermission = (permission: Permission) => {
   return (role: Role): boolean => hasPermission(permission, role);
 };
 
-/**
- * Vérifie si l'utilisateur a toutes les permissions spécifiées
- * @param permissions Tableau des permissions à vérifier
- * @param role Le rôle de l'utilisateur
- * @returns true si l'utilisateur a toutes les permissions, false sinon
- */
 export const hasAllPermissions = (permissions: Permission[], role: Role): boolean => {
   return permissions.every((perm) => hasPermission(perm, role));
 };

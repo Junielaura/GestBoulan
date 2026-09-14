@@ -28,7 +28,7 @@ export default function SupplierInvoicesPage() {
     setError(null);
     try {
       const res = await billingApi.getInvoices({ page: 1, limit: 100 });
-      setInvoices(res);
+      setInvoices(res.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de chargement");
     } finally {
@@ -41,7 +41,7 @@ export default function SupplierInvoicesPage() {
     const run = async () => {
       try {
         const res = await billingApi.getInvoices({ page: 1, limit: 100 });
-        if (!cancelled) setInvoices(res);
+        if (!cancelled) setInvoices(res.items);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Erreur de chargement");
       } finally {

@@ -30,6 +30,7 @@ function flushQueue(): void {
 export interface ApiOptions extends Omit<RequestInit, "body" | "headers"> {
   body?: unknown;
   headers?: HeadersInit;
+  params?: Record<string, unknown>;
 }
 
 function unwrapPayload(payload: Record<string, unknown> | unknown[] | null): unknown {
@@ -50,7 +51,7 @@ export async function apiFetch<T = unknown>(
   options: ApiOptions = {}
 ): Promise<ApiResponse<T>> {
   const attempt = async (token: string | null): Promise<ApiResponse<T>> => {
-    const { body, headers: optHeaders, ...rest } = options;
+    const { body, headers: optHeaders, params, ...rest } = options;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       ...(optHeaders as Record<string, string> | undefined),
@@ -59,12 +60,20 @@ export async function apiFetch<T = unknown>(
       headers.Authorization = `Bearer ${token}`;
     }
 
+    let url = `${API_BASE}${endpoint}`;
+    if (params) {
+      const searchParams = new URLSearchParams(
+        Object.entries(params).filter(([, v]) => v !== undefined && v !== null) as [string, string][]
+      );
+      url += `?${searchParams.toString()}`;
+    }
+
     const init: RequestInit = { ...rest, method: rest.method ?? "GET", headers };
     if (body !== undefined && body !== null) {
       init.body = typeof body === "string" ? body : JSON.stringify(body);
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, init);
+    const response = await fetch(url, init);
 
     let data: Record<string, unknown> | unknown[] | null = null;
     try {
@@ -141,7 +150,7 @@ export async function apiFetchRaw<T = unknown>(
   options: ApiOptions = {}
 ): Promise<ApiResponse<T>> {
   const attempt = async (token: string | null): Promise<ApiResponse<T>> => {
-    const { body, headers: optHeaders, ...rest } = options;
+    const { body, headers: optHeaders, params, ...rest } = options;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       ...(optHeaders as Record<string, string> | undefined),
@@ -150,12 +159,20 @@ export async function apiFetchRaw<T = unknown>(
       headers.Authorization = `Bearer ${token}`;
     }
 
+    let url = `${API_BASE}${endpoint}`;
+    if (params) {
+      const searchParams = new URLSearchParams(
+        Object.entries(params).filter(([, v]) => v !== undefined && v !== null) as [string, string][]
+      );
+      url += `?${searchParams.toString()}`;
+    }
+
     const init: RequestInit = { ...rest, method: rest.method ?? "GET", headers };
     if (body !== undefined && body !== null) {
       init.body = typeof body === "string" ? body : JSON.stringify(body);
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, init);
+    const response = await fetch(url, init);
 
     let data: Record<string, unknown> | unknown[] | null = null;
     try {

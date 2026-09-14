@@ -136,6 +136,15 @@ class Payment(db.Model):
     payment_date = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     transaction_id = db.Column(db.String(100), nullable=True)
     notes = db.Column(db.Text, nullable=True)
+    lettrage_reference = db.Column(
+        db.String(40), nullable=True,
+        info="Référence de lettrage pour liaison avec la facture"
+    )
+    idempotency_key = db.Column(
+        db.String(100), nullable=True,
+        unique=True,
+        info="Clé d'idempotence pour éviter les doubles soumissions"
+    )
 
     def to_dict(self):
         return {
@@ -147,6 +156,33 @@ class Payment(db.Model):
             "payment_date": self.payment_date.isoformat() if self.payment_date else None,
             "transaction_id": self.transaction_id,
             "notes": self.notes,
+            "lettrage_reference": self.lettrage_reference,
+            "idempotency_key": self.idempotency_key,
+        }
+
+
+class Lettrage(db.Model):
+    __tablename__ = "lettrages"
+
+    id = db.Column(db.Integer, primary_key=True)
+    payment_id = db.Column(
+        db.Integer, db.ForeignKey("payments.id"), nullable=False, index=True
+    )
+    invoice_id = db.Column(
+        db.Integer, db.ForeignKey("invoices.id"), nullable=False, index=True
+    )
+    amount = db.Column(db.Numeric(14, 2), nullable=False)
+    reference = db.Column(db.String(40), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "payment_id": self.payment_id,
+            "invoice_id": self.invoice_id,
+            "amount": float(self.amount or 0),
+            "reference": self.reference,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 

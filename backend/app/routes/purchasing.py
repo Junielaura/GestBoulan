@@ -163,6 +163,18 @@ def build_goods_receipts_blueprint():
             {"goods_receipt": obj.to_dict(), "items": [i.to_dict() for i in obj.items]}
         ), 200
 
+    @bp.put("/<int:receipt_id>", endpoint="update")
+    @require_permission("receipt.update")
+    def _update(receipt_id):
+        obj = purchasing_service.update_goods_receipt(receipt_id, request.get_json(silent=True) or {})
+        return jsonify(obj.to_dict()), 200
+
+    @bp.delete("/<int:receipt_id>", endpoint="cancel")
+    @require_permission("receipt.cancel")
+    def _cancel(receipt_id):
+        obj = purchasing_service.cancel_goods_receipt(receipt_id)
+        return jsonify(obj.to_dict()), 200
+
     return bp
 
 

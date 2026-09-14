@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from app.errors.exceptions import ConflictError, NotFoundError, ValidationError
 from app.extensions import db
 from app.models.purchasing import (
-    GoodsReceipt, GoodsReceiptItem,
+    GoodsReceipt, GoodsReceiptItem, GoodsReceiptStatus,
     PurchaseOrder, PurchaseOrderItem, PurchaseOrderStatus, Supplier,
 )
 from app.models.reference import RawMaterial
@@ -263,6 +263,42 @@ def _validate_receipt_amount(po_item, qty):
             f"La quantité reçue dépasse le reste à recevoir ({remaining}).",
             code="RECEIPT_EXCEEDS_ORDER",
         )
+
+
+def cancel_goods_receipt(receipt_id):
+    receipt = get_goods_receipt(receipt_id)
+    if receipt.status in (GoodsReceiptStatus.COMPLETE,):
+        raise ConflictError(
+            "Impossible d'annuler une réception complète.",
+            code="RECEIPT_ALREADY_COMPLETE",
+        )
+    old_status = receipt.status.value
+    receipt.status = GoodsReceiptStatus.CANCELLED
+    receipt.updated_at = datetime.now(timezone.utc)
+    audit("cancel", "goods-receipts", "GoodsReceipt", receipt.id,
+          old_values={"status": old_status}, new_values={"status": "cancelled"})
+    db.session.commit()
+    return receipt
+
+
+def update_goods_receipt(receipt_id, data):
+    receipt = get_goods_receipt(receipt_id)
+    if receipt.status in (GoodsReceiptStatus.COMPLETE,):
+        raise ConflictError(
+            "Impossible de modifier une réception complète.",
+            code="RECEIPT_NOT_EDITABLE",
+        )
+    if "status" in data:
+        raise ValidationError(
+            "Le statut d'une réception se modifie via ses transitions dédiées.",
+            code="STATUS_NOT_DIRECTLY_SETTABLE",
+        )
+    for field in ("comment",):
+        if field in data:
+            setattr(receipt, field, data[field])
+    audit("update", "goods-receipts", "GoodsReceipt", receipt.id, new_values=data)
+    db.session.commit()
+    return receipt
 
 
 # ---------------------------------------------------------------------------

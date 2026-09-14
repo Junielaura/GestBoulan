@@ -216,6 +216,8 @@ export const deliveriesConfig: CrudResourceConfig<Delivery> = {
   description: "Gestion des livraisons clients",
   icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2 10l8 8 12-12M5 15l-2 2" /></svg>,
   actionsPlacement: "table",
+  archiveable: false,
+  editable: false,
   columns: [
     { key: "reference", header: "Référence", className: "font-mono text-xs" },
     { key: "sales_order_id", header: "Commande N°" },
@@ -254,4 +256,9 @@ export const deliveriesConfig: CrudResourceConfig<Delivery> = {
       fields: [],
     },
   },
+  workflowActions: [
+    { action: "prepare", label: "Préparer", kind: "default", perm: "delivery.prepare", visible: (row) => row.status === "reserved", confirm: { title: "Préparer la livraison", description: "Préparer cette livraison ?", confirmText: "Préparer" } },
+    { action: "ship", label: "Expédier", kind: "default", perm: "delivery.ship", visible: (row) => row.status === "preparing", confirm: { title: "Expédier", description: "Confirmer l'expédition ?", confirmText: "Expédier" } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "delivery.cancel", visible: (row) => ["scheduled", "preparation", "reserved"].includes(row.status as string), confirm: { title: "Annuler", description: "Annuler cette livraison ?", confirmText: "Annuler", destructive: true } },
+  ],
 };

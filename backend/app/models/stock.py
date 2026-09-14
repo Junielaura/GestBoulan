@@ -146,7 +146,7 @@ class StockMovement(db.Model):
     unit_cost = db.Column(db.Numeric(14, 2), nullable=True)
     reference = db.Column(db.String(80), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True, default=lambda: datetime.now(timezone.utc))
-    user_id = db.Column(db.Integer, nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     notes = db.Column(db.String(255), nullable=True)
 
     def to_dict(self):

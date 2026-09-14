@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/http";
+import { apiFetch, apiFetchRaw } from "@/lib/http";
 
 export interface Customer {
   id: number;
@@ -55,7 +55,7 @@ export const salesApi = {
     if (params?.page) qs.set("page", String(params.page));
     if (params?.limit) qs.set("limit", String(params.limit));
     const query = qs.toString() ? `?${qs.toString()}` : "";
-    const res = await apiFetch(`/sales/customers${query}`);
+    const res = await apiFetchRaw<{ items: Customer[]; total: number }>(`/sales/customers${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
     return res.data as { items: Customer[]; total: number };
   },
@@ -74,7 +74,7 @@ export const salesApi = {
     if (params?.page) qs.set("page", String(params.page));
     if (params?.limit) qs.set("limit", String(params.limit));
     const query = qs.toString() ? `?${qs.toString()}` : "";
-    const res = await apiFetch(`/sales/orders${query}`);
+    const res = await apiFetchRaw<{ items: SalesOrder[]; total: number }>(`/sales/orders${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
     return res.data as { items: SalesOrder[]; total: number };
   },
@@ -93,13 +93,13 @@ export const salesApi = {
     if (params?.page) qs.set("page", String(params.page));
     if (params?.limit) qs.set("limit", String(params.limit));
     const query = qs.toString() ? `?${qs.toString()}` : "";
-    const res = await apiFetch(`/deliveries${query}`);
+    const res = await apiFetchRaw<{ items: Delivery[]; total: number }>(`/sales/deliveries${query}`);
     if (!res.success) throw new Error(res.error || "Erreur");
     return res.data as { items: Delivery[]; total: number };
   },
 
   createDelivery: async (data: Partial<Delivery>) => {
-    const res = await apiFetch(`/deliveries`, {
+    const res = await apiFetch(`/sales/deliveries`, {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -108,8 +108,8 @@ export const salesApi = {
   },
 
   getDelivery: async (id: number) => {
-    const res = await apiFetch(`/deliveries/${id}`);
+    const res = await apiFetchRaw(`/sales/deliveries/${id}`);
     if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as { delivery: Delivery; items: DeliveryItem[] };
+    return res.data as Delivery;
   },
 };

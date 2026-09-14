@@ -6,11 +6,11 @@ Monorepo `GestBoulan/` :
 - `backend/` : API REST Flask (architecture en couches)
 - `frontend/` : application Next.js (jalon frontend)
 - `docs/` : documentation
-- `docker-compose.yml` : postgres, redis, backend (frontend, celery, nginx à venir)
+- `docker-compose.yml` : postgres, redis (rate limiting), backend
 
 ## Couches backend
 
-routes (blueprints) → services (règles métier, transactions) → repositories → models
+routes (blueprints) → services (règles métier, transactions) → models
 Validation : marshmallow (schemas) côté entrée ; sérialisation côté sortie.
 Erreurs : `AppError` centralisées → JSON homogène `{success, error:{code, message, details}}`.
 
@@ -26,7 +26,8 @@ Erreurs : `AppError` centralisées → JSON homogène `{success, error:{code, me
 | Flask-Cors | CORS restrictif |
 | marshmallow | Validation & sérialisation |
 | psycopg2-binary | Driver PostgreSQL |
-| Celery + Redis | Tâches asynchrones (notifications, jobs lourds) |
+| celery==5.4.0 | Installé mais non câblé comme worker (Redis utilisé pour rate limiting uniquement) |
+| redis==5.0.8 | Cache + rate limiting |
 | flasgger | Documentation OpenAPI/Swagger |
 | pytest | Tests unitaires/intégration |
 
@@ -269,37 +270,55 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 - **Zustand** pour la gestion d'état globale (store auth, global)
 - **lucide-react** pour les icônes SVG
 - **shadcn/ui** composants UI réutilisables
-- **React Router DOM** pour la navigation client-side
 - **date-fns** pour les formats de date
-- **stonetack** (library utilitaire maison) - utils de formatage, RBAC, storage, API
+- **RTK Query** (`services/store.ts`) pour les requêtes API avec cache et invalidation
+- **crudApi.ts** (`services/crud/crudApi.ts`) : générateur d'endpoints CRUD génériques
+- **apiFetch** (`lib/http.ts`) : helper fetch pour les endpoints hors CRUD
 
 ### Architecture Frontend
 
 #### Layout
-- `app/layout.tsx` : Provider global (Toaster, thème Geist), métadonnées
+- `app/layout.tsx` : Provider global (AuthProvider, ReduxProvider), métadonnées
 - `app/page.tsx` : Page d'accueil (redirection selon auth)
 - `app/auth/login.page.tsx` : Page de connexion `(auth)/login`
-- `components/layout/` : Sidebar, Topbar, Breadcrumbs, NavItem
-- `components/shared/` : DataTable, StatusBadge, FilterBar, ConfirmDialog, KpiCard, Toaster
+- `middleware.ts` : Protection des routes côté Edge (JWT via cookie, permissions)
+- `components/layout/` : Sidebar, Topbar, Breadcrumbs, NavItem, AppShell
+- `components/shared/` : DataTable, StatusBadge, FilterBar, ConfirmDialog, KpiCard, ResourceCrudPage, Toaster
+- `components/providers/` : AuthProvider, ReduxProvider
+- `app/dashboard/page.tsx` : Tableau de bord principal (KPIs multi-modules)
+- `app/deliveries/page.tsx` : Page des livraisons
+- `app/reports/page.tsx` : Rapports & pilotage
 
 #### Auth & Sécurité
 - `store/authStore.ts` : Stockage local (login/logout/checkAuth)
 - `lib/auth.ts` : Fonctions d'authentification (login, logout, isAuthenticated)
-- `lib/rbac.ts` : Vérification permissions (15+ permissions, 8 rôles)
-- `services/api/` : Service API (get/post/put/remove, baseQuery avec retry 401)
+- `lib/rbac.ts` : Source de vérité des permissions (8 rôles, 90+ permissions)
+- `middleware.ts` : Protection des routes côté Edge
+- `services/api/` : Service API (get/post/put/remove, endpoints spécifiques par module)
+- `services/crud/` : CrudApi générique + configs CRUD par module (10 configs)
 - `types/auth.ts` : Types User, LoginResponse, RefreshResponse
 
-#### Routage
+#### Routage (App Router)
 - `(auth)/login` - Page de connexion
-- `/` - Tableau de bord (protégé)
-- `/accounting` - Module comptabilité
-- `/sales` - Module ventes
+- `/` - Redirection vers `/dashboard`
+- `/dashboard` - Tableau de bord principal
+- `/deliveries` - Livraisons
+- `/accounting` - Module comptabilité (plan comptable, écritures, exercices)
+- `/billing` - Facturation (factures, avoirs, moyens de paiement)
+- `/billing/payments` - Paiements
+- `/billing/supplier-invoices` - Factures fournisseur
+- `/sales` - Module ventes (commandes, livraisons, clients)
+- `/sales/orders` - Commandes
 - `/stock` - Module stock
-- `/purchases` - Module achats
-- `/production` - Module production
-- `/quality` - Module qualité
-- `/references` - Module référentiels
-- `/billing` - Module facturation
+- `/purchases` - Module achats (commandes, réceptions)
+- `/production` - Module production (OF, planning)
+- `/quality` - Module qualité (contrôles, critères)
+- `/recipes` - Module recettes
+- `/references` - Module référentiels (produits, matières, unités, catégories)
+- `/traceability` - Traçabilité des lots
+- `/reports` - Rapports & pilotage
+- `/settings` - Paramètres
+- `/account` - Profil
 
 #### Gestion d'état
 - `store/globalState.ts` : État global (isConnected, chargerEnCours, erreur)
@@ -318,9 +337,10 @@ Validation : longueur des champs, prix ≥ 0, codes/références uniques (409 CO
 - Coverage minimum 80%
 
 #### API Client
-- `services/api/index.ts` : fonctions get/post/put/remove
-- `services/api/baseQuery.ts` : gestion des requêtes avec retry 401 → refresh → retry
-- `lib/http.ts` : helper fetch générique
+- `services/api/` : Endpoints spécifiques par module (salesApi, billingApi, accountingApi, etc.)
+- `services/crud/crudApi.ts` : Générateur d'endpoints RTK Query pour CRUD générique
+- `lib/http.ts` : Helper fetch avec gestion des erreurs et retry 401
+- `services/store.ts` : Configuration RTK Query apiSlice
 
 #### Documentation
 - `frontend/README.md` - Installation, scripts, configuration

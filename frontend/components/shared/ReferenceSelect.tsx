@@ -33,7 +33,7 @@ const SOURCE_MAP: Record<CrudReferenceSource, string> = {
   "sales/customers": "/sales/customers",
   "purchase-orders": "/purchase-orders",
   roles: "/roles",
-  permissions: "/permissions",
+  permissions: "/roles/permissions",
   "accounting/fiscal-years": "/accounting/fiscal-years",
   "accounting/accounting-periods": "/accounting/accounting-periods",
   "accounting/journals": "/accounting/journals",

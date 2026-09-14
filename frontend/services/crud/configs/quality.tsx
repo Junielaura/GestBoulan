@@ -42,7 +42,7 @@ export const qualityCriteriaConfig: CrudResourceConfig<QualityCriterion> = {
     read: "quality.criterion.read",
     create: "quality.criterion.create",
     update: "quality.criterion.update",
-    archive: "quality.criterion.delete",
+    archive: "quality.criterion.update",
   },
   searchPlaceholder: "Rechercher un critère…",
   schema: {
@@ -128,8 +128,8 @@ export const qualityControlsConfig: CrudResourceConfig<QualityControl> = {
   perms: {
     read: "quality.control.read",
     create: "quality.control.create",
-    update: "quality.control.update",
-    archive: "quality.control.delete",
+    update: "quality.update",
+    archive: "quality.update",
   },
   searchPlaceholder: "Rechercher un contrôle…",
   document: {

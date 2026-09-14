@@ -7,18 +7,24 @@ Toutes les routes sont préfixées par `/api/v1`. L'authentification utilise JWT
 | Préfixe | Contenu |
 |---------|---------|
 | `/auth` | login, refresh, me, forgot-password, reset-password, change-password |
-| `/users`, `/roles` | gestion des utilisateurs et rôles |
+| `/users`, `/roles` | gestion des utilisateurs et rôles (CRUD complet : create, read, update, delete) |
+| `/settings` | paramètres système, utilisateurs, rôles |
 | `/reference` | units, products, raw-materials, product-categories, raw-material-categories |
 | `/suppliers` | fournisseurs + contacts |
 | `/purchase-orders` | bons de commande |
-| `/goods-receipts` | réceptions marchandises |
+| `/goods-receipts` | réceptions marchandises (sous /purchase-orders) |
+| `/receipts` | réceptions (PUT/DELETE goods-receipts pour receipt.update, receipt.cancel) |
 | `/stock` | locations, batches, materials, adjustments, inventories |
-| `/recipes` | gammes de fabrication |
+| `/recipes` | gammes de fabrication (publish: recipe.publish) |
 | `/production` | orders (OF), planning, alerts, work-centers |
 | `/quality` | criteria, controls |
 | `/traceability` | `/batch/<id>/upstream`, `/batch/<id>/downstream`, `/batch/<id>/block-*`, `/order/<id>` |
-| `/sales` | customers, orders, deliveries |
-| `/billing` | invoices, supplier-invoices, payments, methods, credit-notes |
+| `/sales` | customers, orders, deliveries (sous /sales) |
+| `/deliveries` | livraisons (sous /sales) |
+| `/billing` | invoices, supplier-invoices, payments, methods, credit-notes, lettrage-stats |
+| `/billing/payments` | paiements |
+| `/billing/supplier-invoices` | factures fournisseurs |
+| `/billing/lettrage-stats` | statistiques de lettrage |
 | `/accounting` | accounts, fiscal-years, accounting-periods, journals, taxes, customer-accounts, supplier-accounts, bank-accounts, cash-registers, expenses, entries, reports |
 | `/audit` | journal d'audit |
 | `/config`, `/health` | config publique (thème), healthcheck |

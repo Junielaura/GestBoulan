@@ -16,13 +16,14 @@ from app.routes.stock import build_stock_blueprint
 from app.routes.traceability import build_traceability_blueprint
 from app.routes.users import bp as users_bp
 from app.routes.quality import build_quality_blueprint
+from app.routes.settings import bp as settings_bp
 
 api_v1 = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
 
 def register_blueprints(app):
     app.register_blueprint(health_bp)
-    for blueprint in (auth_bp, users_bp, roles_bp, config_public_bp, audit_bp):
+    for blueprint in (auth_bp, users_bp, roles_bp, config_public_bp, audit_bp, settings_bp):
         api_v1.register_blueprint(blueprint)
     for bp in make_blueprints().values():
         api_v1.register_blueprint(bp)

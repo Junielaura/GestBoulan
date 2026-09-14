@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from datetime import datetime, timezone
 from decimal import Decimal
 from flask import current_app
@@ -154,7 +155,7 @@ def create_invoice(data):
 
     # Recompute totals
     invoice.subtotal = sum(item.unit_total for item in invoice.items)
-    invoice.tax_amount = invoice.subtotal * _resolve_tax_rate()
+    invoice.tax_amount = float(invoice.subtotal) * float(_resolve_tax_rate())
     invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
 
     db.session.add(invoice)
@@ -180,7 +181,7 @@ def update_invoice(invoice_id, data):
             setattr(invoice, field, data[field])
     # Recompute totals
     invoice.subtotal = sum(item.unit_total for item in invoice.items)
-    invoice.tax_amount = invoice.subtotal * _resolve_tax_rate()
+    invoice.tax_amount = float(invoice.subtotal) * float(_resolve_tax_rate())
     invoice.total_amount = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
     db.session.add(invoice)
     audit("update", "invoices", "Invoice", invoice.id, new_values=data)
@@ -256,6 +257,16 @@ def record_payment(invoice_id, data):
     if not payment_method:
         raise NotFoundError("Methode de paiement introuvable.", code="PAYMENT_METHOD_NOT_FOUND")
 
+    # Check if a payment with the same idempotency key already exists
+    idempotency_key = data.get("idempotency_key")
+    if idempotency_key:
+        existing_payment = Payment.query.filter(
+            Payment.idempotency_key == idempotency_key,
+            Payment.invoice_id == invoice.id
+        ).first()
+        if existing_payment:
+            return existing_payment
+
     # Check if amount exceeds remaining due
     total_paid = sum(p.amount for p in invoice.payments)
     amount_due = invoice.total_amount - total_paid
@@ -268,6 +279,7 @@ def record_payment(invoice_id, data):
     # Create payment
     from app.services import reference_service
     reference = data.get("reference") or reference_service.generate_reference("PAI")
+    lettrage_ref = invoice.reference  # Lettrage: lier le paiement à la facture
     payment = Payment(
         reference=reference,
         invoice_id=invoice.id,
@@ -276,12 +288,13 @@ def record_payment(invoice_id, data):
         payment_date=datetime.now(timezone.utc),
         transaction_id=data.get("transaction_id"),
         notes=data.get("notes"),
+        lettrage_reference=lettrage_ref,
     )
     db.session.add(payment)
     db.session.flush()
     audit("create", "payments", "Payment", payment.id, new_values={
         "reference": payment.reference, "invoice_id": payment.invoice_id,
-        "amount": float(payment.amount),
+        "amount": float(payment.amount), "lettrage_reference": lettrage_ref,
     })
 
     # Mise à jour du statut de la facture (flush, pas de commit).
@@ -412,10 +425,11 @@ def create_invoice_from_delivery(delivery_id):
         so_item = item.sales_order_item
         if so_item is not None and so_item.product is not None:
             product_label = so_item.product.label
+        unit_price = float(so_item.unit_price) if so_item is not None else 0
         data["items"].append({
             "description": f"Livraison - {product_label}",
-            "quantity": item.quantity,
-            "unit_price": 0,
+            "quantity": float(item.quantity),
+            "unit_price": unit_price,
         })
     
     return create_invoice(data)
@@ -488,3 +502,58 @@ def list_payments(page=1, limit=20, invoice_id=None):
         .limit(limit).offset((page - 1) * limit).all()
     ]
     return {"items": items, "total": total, "page": page, "limit": limit}
+
+
+def get_lettrage_stats():
+    """Retourne les statistiques de lettrage : total, payés, en attente."""
+    # Total lettrage (montant total des paiements lettragés)
+    total_lettrage = db.session.query(func.coalesce(func.sum(Payment.amount), 0)).select_from(Payment).scalar()
+    
+    # Factures payées (toutes les écritures liées aux paiements payés)
+    payed_invoices = db.session.query(func.count(func.distinct(Invoice.id))).select_from(Invoice).join(Payment, Invoice.id == Payment.invoice_id).filter(Payment.status == InvoiceStatus.PAID).scalar()
+    
+    # Paiements en attente de lettrage (factures non payées ou partiellement payées)
+    pending_lettrage = db.session.query(func.count(Payment.id)).select_from(Payment).filter(
+        Payment.invoice_id != None
+    ).scalar()
+    
+    return {
+        "total_lettrage": float(total_lettrage or 0),
+        "payed_invoices": int(payed_invoices or 0),
+        "pending_lettrage": int(pending_lettrage or 0),
+    }
+
+
+def create_lettrage(data):
+    """Crée un lettrage liant un paiement à une facture."""
+    from app.models.billing import Payment, Invoice, Lettrage
+    payment_id = data.get("payment_id")
+    invoice_id = data.get("invoice_id")
+    amount = data.get("amount")
+    reference = data.get("reference")
+
+    payment = db.session.get(Payment, payment_id)
+    if not payment:
+        raise NotFoundError("Paiement introuvable.", code="PAYMENT_NOT_FOUND")
+
+    invoice = db.session.get(Invoice, invoice_id)
+    if not invoice:
+        raise NotFoundError("Facture introuvable.", code="INVOICE_NOT_FOUND")
+
+    lettrage = Lettrage(
+        payment_id=payment_id,
+        invoice_id=invoice_id,
+        amount=float(amount),
+        reference=reference,
+    )
+    db.session.add(lettrage)
+
+    payment.lettrage_reference = reference or invoice.reference
+    db.session.add(payment)
+
+    audit("create", "lettrages", "Lettrage", lettrage.id, new_values={
+        "payment_id": payment_id, "invoice_id": invoice_id,
+        "amount": float(amount), "reference": reference,
+    })
+    db.session.commit()
+    return lettrage

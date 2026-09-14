@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/http";
+import { apiFetchRaw } from "@/lib/http";
 
 export interface ProductionOrder {
   id: number;
@@ -25,8 +25,8 @@ export const productionApi = {
     if (params?.limit) qs.set("limit", String(params.limit));
     if (params?.status) qs.set("status", params.status);
     const query = qs.toString() ? `?${qs.toString()}` : "";
-    const res = await apiFetch<ProductionOrder[]>(`/production/orders${query}`);
-    if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as ProductionOrder[];
+    const res = await apiFetchRaw<{ items: ProductionOrder[]; total: number }>(`/production/orders${query}`);
+    if (!res.success || !res.data) throw new Error(res.error || "Erreur");
+    return res.data as { items: ProductionOrder[]; total: number };
   },
 };

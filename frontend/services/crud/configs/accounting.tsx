@@ -295,7 +295,7 @@ export const journalEntriesConfig: CrudResourceConfig<JournalEntry> = {
     read: "accounting.read",
     create: "accounting.create",
     update: "accounting.update",
-    archive: "accounting.cancel",
+    archive: "accounting.validate",
   },
   searchPlaceholder: "Rechercher une écriture…",
   document: {
@@ -347,7 +347,7 @@ export const journalEntriesConfig: CrudResourceConfig<JournalEntry> = {
   },
   workflowActions: [
     { action: "post", label: "Valider", kind: "default", perm: "accounting.validate", visible: (row) => row.status === "brouillon", confirm: { title: "Valider l'écriture", description: "Confirmer la validation ?", confirmText: "Valider" } },
-    { action: "cancel", label: "Annuler", kind: "destructive", perm: "accounting.cancel", visible: (row) => row.status === "postee", confirm: { title: "Annuler l'écriture", description: "Annuler l'écriture ?", confirmText: "Annuler", destructive: true } },
+    { action: "cancel", label: "Annuler", kind: "destructive", perm: "accounting.validate", visible: (row) => row.status === "postee", confirm: { title: "Annuler l'écriture", description: "Annuler l'écriture ?", confirmText: "Annuler", destructive: true } },
     { action: "reverse", label: "Contre-passer", kind: "destructive", perm: "accounting.reverse", visible: (row) => row.status === "postee", confirm: { title: "Contre-passer", description: "Créer une écriture de contre-passation ?", confirmText: "Contre-passer", destructive: true } },
   ],
 };

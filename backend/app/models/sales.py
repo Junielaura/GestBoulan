@@ -169,7 +169,7 @@ class DeliveryItem(db.Model):
     quantity_delivered = db.Column(
         db.Numeric(14, 2), nullable=False, default=0
     )
-    lot_reference = db.Column(db.String(80), nullable=True)
+    lot_reference = db.Column(db.Integer, db.ForeignKey("stock_batches.id"), nullable=True)
     condition = db.Column(
         db.Enum(DeliveryItemCondition), nullable=False, default=DeliveryItemCondition.OK
     )

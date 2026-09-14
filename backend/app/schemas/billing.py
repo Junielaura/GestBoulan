@@ -134,3 +134,13 @@ class CreditNoteUpdateSchema(Schema):
 
     amount = fields.Decimal(required=False, as_string=True)
     reason = fields.String(required=False)
+
+
+class LettrageCreateSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+
+    payment_id = fields.Integer(required=True)
+    invoice_id = fields.Integer(required=True)
+    amount = fields.Decimal(required=True, as_string=True)
+    reference = fields.String(required=False, validate=validate.Length(max=40))

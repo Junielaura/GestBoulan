@@ -67,9 +67,9 @@ export const billingApi = {
       page: params?.page,
       limit: params?.limit,
     });
-    const res = await apiFetch<Invoice[]>(`/billing/invoices${query}`);
-    if (!res.success) throw new Error(res.error || "Erreur");
-    return res.data as Invoice[];
+    const res = await apiFetchRaw<{ items: Invoice[]; total: number }>(`/billing/invoices${query}`);
+    if (!res.success || !res.data) throw new Error(res.error || "Erreur");
+    return res.data as { items: Invoice[]; total: number };
   },
 
   getCreditNotes: async () => {
@@ -90,6 +90,32 @@ export const billingApi = {
       limit: number;
     }>(`/billing/payments${query}`);
     if (!res.success || !res.data) throw new Error(res.error || "Erreur");
+    return res.data;
+  },
+
+  getLettrageStats: async (params?: { page?: number; limit?: number }) => {
+    const query = toQuery({
+      page: params?.page,
+      limit: params?.limit,
+    });
+    const res = await apiFetchRaw<{
+      items: {
+        total_lettrage: number;
+        payed_invoices: number;
+        pending_lettrage: number;
+        total_unpaid: number;
+      };
+      total: number;
+      page: number;
+      limit: number;
+    }>(`/billing/lettrage-stats${query}`);
+    if (!res.success || !res.data) throw new Error(res.error || "Erreur");
+    return res.data;
+  },
+
+  createLettrage: async (data: {payment_id: number; invoice_id: number; amount: number; reference: string}) => {
+    const res = await apiFetch<{success: boolean; data: any}>("/billing/lettrage", {method: "POST", body: data});
+    if (!res.success) throw new Error(res.error || "Erreur");
     return res.data;
   },
 

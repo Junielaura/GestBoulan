@@ -15,6 +15,7 @@ class AuditLog(db.Model):
     module = db.Column(db.String(100), nullable=False)
     entity = db.Column(db.String(100), nullable=False)
     entity_id = db.Column(db.String(50), nullable=True)
+    result = db.Column(db.String(50), nullable=True, info="Résultat de l'opération : CONFORME, NON_CONFORME, PARTIELLEMENT_CONFORME, RÉUSSI, ÉCHEC")
     old_values = db.Column(JSONB)
     new_values = db.Column(JSONB)
     timestamp = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
@@ -32,6 +33,7 @@ class AuditLog(db.Model):
             "module": self.module,
             "entity": self.entity,
             "entity_id": self.entity_id,
+            "result": self.result,
             "old_values": self.old_values,
             "new_values": self.new_values,
             "timestamp": self.timestamp.isoformat() if self.timestamp else None,

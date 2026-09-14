@@ -230,7 +230,7 @@ export const goodsReceiptsConfig: CrudResourceConfig<GoodsReceipt> = {
     read: "receipt.read",
     create: "receipt.create",
     update: "receipt.update",
-    archive: "receipt.archive",
+    archive: "receipt.cancel",
   },
   searchPlaceholder: "Rechercher une réception…",
   document: {
