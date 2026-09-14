@@ -64,7 +64,7 @@ export default function DashboardPage() {
     data: lettrage,
   } = useApiList<LettrageStats>(fetchLettrageStats);
 
-  const alertColors = { danger: "red-500", warning: "yellow-500", info: "blue-500" };
+  const alertIconColors = { danger: "text-red-500", warning: "text-yellow-500", info: "text-blue-500" } as const;
 
   // Synthèse globale : 4 chiffres clés
   const totalRevenue = orders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
@@ -182,7 +182,7 @@ export default function DashboardPage() {
               }`}
             >
               <div className="flex items-start gap-2">
-                <BadgePercent className={`h-4 w-4 text-${alertColors[alert.type as keyof typeof alertColors]} shrink-0`} />
+                <BadgePercent className={`h-4 w-4 ${alertIconColors[alert.type]} shrink-0`} />
                 <div className="flex-1">
                   <p className="font-medium text-sm">{alert.title}</p>
                   <p className="text-xs text-muted-foreground">{alert.description}</p>

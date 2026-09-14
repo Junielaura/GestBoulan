@@ -31,6 +31,7 @@ describe("DashboardPage", () => {
     render(<DashboardPage />);
     await waitFor(() => expect(screen.getByRole("heading", { name: "Tableau de bord" })).toBeDefined());
     expect(screen.getByText("Dashboard Ventes").closest("a")).toHaveAttribute("href", "/dashboard/ventes");
+    expect(screen.getByText("Dashboard Comptabilité").closest("a")).toHaveAttribute("href", "/dashboard/comptabilite");
     expect(screen.getByText("Dashboard Production").closest("a")).toHaveAttribute("href", "/dashboard/production");
   });
 });
